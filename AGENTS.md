@@ -1,0 +1,146 @@
+# AGENTS.md — Architect@Work QR Mobile Web App
+
+Central instruction guide for AI coding agents and human contributors working on `AAW_QR_Site`. Read this document and [`DESIGN.md`](DESIGN.md) before modifying any code. [`README.md`](README.md) explains the broader context and architectural rationale.
+
+---
+
+## 1. Project overview
+
+`AAW_QR_Site` is the **mobile-first Progressive Web App (PWA)** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition (or add the site to their phone's Home Screen) to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), save favourites via simulated Scan & Pin, and navigate to exhibitor stands.
+
+### Non-negotiable rules (in priority order)
+
+1. **Zero invented product facts.** Every exhibitor, title, description, category, subcategory, stand number, image, and Scan & Pin URL comes strictly from `data/source/innovations.xlsx` via `src/data/innovations.json`.
+2. **Honest markers on illustrative content.** Anything not in the Excel export must be visibly marked with `<ExampleBadge />` (whole areas) or `<Placeholder>` (`[orange brackets]` for inline values).
+3. **App-grade mobile web feel.** Keep `100dvh` viewport locking, safe-area insets, 60–120 fps GPU/Canvas animations, and zero dead buttons.
+4. **Strict A@W visual identity.** Follow the monochrome + Germany-orange `#E97903` brand system in [`DESIGN.md`](DESIGN.md).
+
+---
+
+## 2. Technology stack
+
+| Layer | Technology | Notes |
+|---|---|---|
+| Build & Bundler | Vite 8 (Rolldown) | Chunk-split into `index`, `innovations-data`, `react-vendor`, `motion`, and lazy `stand-finder` |
+| UI Runtime | React 19.3 + TypeScript (`strict: true`) | Functional components, strict types, zero `any` |
+| Routing | React Router v8 (`BrowserRouter`) | Client-side routes + `public/_redirects` SPA fallback |
+| Styling | Tailwind CSS v4 (`@tailwindcss/vite`) + `src/theme.ts` | CSS `@theme` custom properties synced 1:1 with `src/theme.ts` |
+| Motion & Scroll | `motion` (`motion/react`) | Directional route transitions, toast, scroll-linked header, map springs |
+| Map Gestures | `@use-gesture/react` | 1-finger drag, 2-finger pinch-to-zoom, and desktop wheel zoom |
+| Bottom Sheet | `vaul` | Non-modal 2-snap-point route drawer mounted inside `.app-shell` |
+| Particle Cloud | HTML5 `<canvas>` | Retina DPR-scaled 3-layer sine drift, zero DOM overhead |
+| Offline / PWA | `vite-plugin-pwa` (Workbox) | Standalone manifest + precaching + `CacheFirst` exhibitor image cache |
+| Data Pipeline | Python 3 + `openpyxl` | `scripts/import-excel.py` compiles `.xlsx` → `src/data/innovations.json` |
+
+---
+
+## 3. Commands
+
+```bash
+npm install          # Install dependencies
+npm run dev          # Start local Vite dev server
+npm run check        # Run tsc --noEmit && eslint . (MUST pass with 0 errors before committing)
+npm run build        # Typecheck + build production bundle + generate PWA service worker in dist/
+npm run preview      # Serve production dist/ locally
+npm run import-data  # Regenerate src/data/innovations.json from data/source/innovations.xlsx
+```
+
+---
+
+## 4. Project architecture & folder structure
+
+```text
+.
+├── AGENTS.md                     # Central rules for AI agents & contributors (you are here)
+├── DESIGN.md                     # Brand tokens, visual rules, responsive & a11y guidelines
+├── README.md                     # Main project documentation
+├── index.html                    # Mobile viewport, Apple PWA meta tags, dark theme-color
+├── vite.config.ts                # Tailwind v4, VitePWA manifest/Workbox, Rolldown chunking
+├── tsconfig.json                 # Strict TypeScript + @/* alias
+├── eslint.config.js              # Flat ESLint + typescript-eslint + react-hooks v7
+├── public/
+│   ├── _redirects                # Static host SPA fallback (/* /index.html 200)
+│   ├── favicon.png               # Browser tab icon
+│   └── icons/                    # 192px & 512px PWA home-screen icons
+├── data/source/
+│   ├── innovations.xlsx          # Single source of truth for exhibition content (committed)
+│   └── brandbook-2024.pdf        # Client brand guidelines (local only, git-ignored)
+├── scripts/
+│   └── import-excel.py           # Converts innovations.xlsx → src/data/innovations.json
+└── src/
+    ├── main.tsx                  # React root mount
+    ├── app.tsx                   # BrowserRouter, .app-shell, AppStateProvider, AnimatedRoutes
+    ├── index.css                 # Tailwind @theme tokens, 100dvh shell, carousel & deferred CSS
+    ├── theme.ts                  # Typed design tokens: colors, materialColors, mapColors, space, type
+    ├── data/
+    │   ├── innovations.json      # GENERATED — never edit by hand
+    │   ├── index.ts              # Types, O(1) lookup Maps, search haystacks, edition parser
+    │   └── venue.ts              # Illustrative 2-hall floor plan, pre-sorted booths, standRouteInfo()
+    ├── state/
+    │   └── app-state.tsx         # Session context (lang, pinned, results, toast), tap(), navigateBack()
+    ├── components/
+    │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
+    │   │                         #   ExampleBadge, Placeholder, Chevrons
+    │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
+    │   ├── particle-field.tsx    # Memoized HTML5 <canvas> particle cloud
+    │   ├── image-carousel.tsx    # Native CSS scroll-snap hero gallery with scrollend sync
+    │   └── iso-map.tsx           # Memoized 3D/2D SVG venue map renderer
+    └── pages/
+        ├── home.tsx              # / — Particle cloud + collision-free subcategory tags
+        ├── material-list.tsx     # /materials — Search, group/subcategory filters, card list
+        ├── material-detail.tsx   # /materials/:id — Carousel, EN/DE, pin, stand link, pager
+        └── stand-finder.tsx      # /stand/:stand — Pinch-zoom map + Vaul route sheet
+```
+
+### Rules for adding new code
+
+| Adding… | Put it in… |
+|---|---|
+| A new route / screen | `src/pages/<kebab-name>.tsx`, then register the `<Route>` and `routeDepth()` in `src/app.tsx` |
+| A shared primitive or icon | `src/components/ui.tsx` |
+| A complex feature component | `src/components/<kebab-name>.tsx` |
+| A data lookup or derived index | `src/data/index.ts` (keep lookups O(1) via module-load `Map`s) |
+| Venue geometry or routing | `src/data/venue.ts` |
+| Cross-page session state | `src/state/app-state.tsx` |
+| A colour, spacing, or type token | Both `src/theme.ts` and `@theme` in `src/index.css`, and document in `DESIGN.md` |
+
+---
+
+## 5. Coding & naming conventions
+
+- **File names**: `kebab-case.ts` / `kebab-case.tsx` for all source files.
+- **Exports**: Named `PascalCase` exports for components and pages (`HomePage`, `MaterialCard`). Exception: `StandFinderPage` is mapped to `default` inside `src/app.tsx`'s `React.lazy` loader.
+- **Imports**: Always use `@/` for cross-folder imports (`@/components/ui`, `@/data`, `@/theme`). Use `import type` for type-only imports.
+- **HTML semantics & accessibility**:
+  - Use `<Link>` (`<a>` with `href`) for navigation and `<button type="button">` for in-page actions.
+  - **Never nest `<button>` inside `<a>`**. In cards (`MaterialCard`), use a stretched `after:absolute after:inset-0` overlay on the title `<Link>` inside a `relative` `<article>` so sibling action buttons remain valid HTML5.
+  - Never remove `:focus-visible` outlines without providing a >= 3:1 contrast replacement (e.g. `focus-within:border-paper` on the search field).
+  - Every icon-only button requires an explicit `aria-label`.
+- **React 19 & Hooks rules**:
+  - `eslint-plugin-react-hooks` v7 enforces `react-hooks/refs`: **never read or mutate `ref.current` during render**. Read/write refs only inside effects and event handlers, or derive render-time state via `useState`.
+  - Keep `togglePin` reference-stable via `pinnedRef` so toggling one item in the 214-card list only re-renders that card.
+- **QR-safe back navigation**:
+  - Always use `navigateBack(navigate, fallbackPath)` from `@/state/app-state` instead of `navigate(-1)` or `window.history.length > 1`. A visitor arriving directly on `/materials/:id` from a QR scanner may have `window.history.length > 1` from earlier tabs; `navigateBack` checks React Router's `history.state.idx > 0` so Back stays inside the app.
+
+---
+
+## 6. Important technical constraints & decisions to respect
+
+1. **Content integrity**: Do not edit `src/data/innovations.json` by hand, rewrite truncated titles, or invent exhibitor details. Modify `scripts/import-excel.py` or `data/source/innovations.xlsx` and run `npm run import-data`.
+2. **No client persistence**: Session state (`lang`, `pinned`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested.
+3. **Vaul drawer snap math**: `vaul` computes pixel `snapPoints` against `container.clientHeight` (`translate3d(0, containerHeight - snapPx, 0)`). Keep `Drawer.Content` at `h-full` with its inner wrapper sized to the active snap height (`EXPANDED_SNAP` / `COLLAPSED_SNAP`), and always pass `container={portalContainer}` so the drawer stays inside `.app-shell` on desktop screens.
+4. **Canvas over SVG for particles**: Keep `ParticleField` on HTML5 `<canvas>` with `visibilitychange` pause and `prefers-reduced-motion` support—do not revert to 1,400+ DOM SVG nodes.
+5. **Below-the-fold list performance**: Keep `.card-deferred` (`content-visibility: auto; contain-intrinsic-size: auto none auto 172px`) and `loading="lazy"` restricted to cards at `index >= 6`; keep `index === 0` eager with `fetchPriority="high"`.
+
+---
+
+## 7. Quality checklist (Definition of Done)
+
+Before considering any task complete:
+
+1. `npm run check` passes with **0 TypeScript errors and 0 ESLint errors/warnings**.
+2. `npm run build` succeeds cleanly with no bundle size warnings and generates `dist/sw.js`.
+3. All new colours, typography sizes, and spacing reference `src/theme.ts` / `@theme` tokens.
+4. Any illustrative/non-source UI uses `<ExampleBadge>` or `<Placeholder>`.
+5. Commits are small, atomic, and follow Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`).
+6. Never commit `data/source/brandbook-2024.pdf`, `.env*`, `node_modules/`, or `dist/`.
