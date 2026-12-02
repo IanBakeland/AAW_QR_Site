@@ -1,0 +1,95 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+
+import type { Lang } from '@/data';
+import { colors, type } from '@/theme';
+
+/** Prototype state only: nothing is persisted, everything resets on reload. */
+type AppState = {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  pinned: Set<string>;
+  togglePin: (id: string) => void;
+  /** Ids of the list the visitor came from, for Previous / Next on the detail page. */
+  results: string[];
+  setResults: (ids: string[]) => void;
+  toast: (message: string) => void;
+};
+
+const Ctx = createContext<AppState | null>(null);
+
+/** Progressive haptic feedback on supported mobile browsers; silent no-op on iOS Safari and desktop. */
+export const tap = (kind: 'select' | 'success' = 'select') => {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(kind === 'success' ? [12, 30, 18] : 8);
+    } catch {
+      // Ignore blocked vibration calls prior to user gesture
+    }
+  }
+};
+
+export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [lang, setLang] = useState<Lang>('en');
+  const [pinned, setPinned] = useState<Set<string>>(() => new Set());
+  const pinnedRef = useRef(pinned);
+  const [results, setResults] = useState<string[]>([]);
+  const [toastItem, setToastItem] = useState<{ id: number; text: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const toast = useCallback((text: string) => {
+    clearTimeout(timer.current);
+    setToastItem({ id: Date.now(), text });
+    timer.current = setTimeout(() => setToastItem(null), 1800);
+  }, []);
+
+  // Reference-stable via pinnedRef so toggling one pin only re-renders the affected MaterialCard
+  const togglePin = useCallback(
+    (id: string) => {
+      const wasPinned = pinnedRef.current.has(id);
+      const next = new Set(pinnedRef.current);
+      if (wasPinned) next.delete(id);
+      else next.add(id);
+      pinnedRef.current = next;
+      setPinned(next);
+      tap(wasPinned ? 'select' : 'success');
+      toast(wasPinned ? 'Removed from your pins' : 'Pinned via Scan & Pin ✓');
+    },
+    [toast],
+  );
+
+  return (
+    <Ctx.Provider value={{ lang, setLang, pinned, togglePin, results, setResults, toast }}>
+      {children}
+      <div
+        aria-live="polite"
+        role="status"
+        className="pointer-events-none absolute inset-x-0 z-50 flex justify-center px-5"
+        style={{ bottom: 'calc(var(--safe-bottom) + 24px)' }}
+      >
+        <AnimatePresence mode="wait">
+          {toastItem ? (
+            <motion.div
+              key={toastItem.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: 'easeOut' } }}
+              exit={{ opacity: 0, y: 8, transition: { duration: 0.24, ease: 'easeIn' } }}
+              className="rounded-full bg-paper px-[18px] py-3 text-ink select-none"
+              style={{ ...type.bodyStrong, fontSize: '14px', color: colors.ink }}
+            >
+              {toastItem.text}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+export function useAppState() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useAppState outside AppStateProvider');
+  return v;
+}
