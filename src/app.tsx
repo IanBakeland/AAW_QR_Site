@@ -1,0 +1,134 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+
+import { HomePage } from '@/pages/home';
+import { MaterialDetailPage } from '@/pages/material-detail';
+import { MaterialListPage } from '@/pages/material-list';
+import { StandFinderPage } from '@/pages/stand-finder';
+import { AppStateProvider } from '@/state/app-state';
+
+function routeDepth(pathname: string): number {
+  if (pathname === '/') return 0;
+  if (pathname === '/materials') return 1;
+  if (pathname.startsWith('/materials/')) return 2;
+  if (pathname.startsWith('/stand/')) return 3;
+  return 0;
+}
+
+/**
+ * Directional screen transitions matching DESIGN.md & native iOS stack feel:
+ * - Home (0) ↔ Material List (1): vertical sheet slide (the wireframe moves down from the cloud into the list)
+ * - Material List (1) ↔ Detail (2) ↔ Stand Finder (3): horizontal push/pop transition
+ * - Same-depth swaps (Previous / Next on Detail): subtle cross-fade
+ */
+const EASE_IOS: [number, number, number, number] = [0.32, 0.72, 0, 1];
+
+type TransitionKind = 'slide-up' | 'slide-down' | 'push' | 'pop' | 'fade' | 'none';
+
+function getVariants(kind: TransitionKind) {
+  switch (kind) {
+    case 'slide-up':
+      return {
+        initial: { y: '100%', opacity: 1 },
+        animate: { y: '0%', opacity: 1 },
+        exit: { opacity: 0.6 },
+      };
+    case 'slide-down':
+      return {
+        initial: { opacity: 0.75 },
+        animate: { opacity: 1, y: '0%' },
+        exit: { y: '100%', opacity: 1 },
+      };
+    case 'push':
+      return {
+        initial: { x: '24%', opacity: 0 },
+        animate: { x: '0%', opacity: 1 },
+        exit: { x: '-12%', opacity: 0 },
+      };
+    case 'pop':
+      return {
+        initial: { x: '-16%', opacity: 0 },
+        animate: { x: '0%', opacity: 1 },
+        exit: { x: '24%', opacity: 0 },
+      };
+    case 'fade':
+      return {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+      };
+    case 'none':
+      return {
+        initial: { opacity: 1 },
+        animate: { opacity: 1 },
+        exit: { opacity: 1 },
+      };
+  }
+}
+
+function computeKind(prevDepth: number, currentDepth: number): TransitionKind {
+  if (prevDepth === 0 && currentDepth === 1) return 'slide-up';
+  if (prevDepth === 1 && currentDepth === 0) return 'slide-down';
+  if (currentDepth > prevDepth) return 'push';
+  if (currentDepth < prevDepth) return 'pop';
+  return 'fade';
+}
+
+function AnimatedRoutes() {
+  const location = useLocation();
+  const reducedMotion = useReducedMotion();
+  const [navState, setNavState] = useState<{ path: string; depth: number; kind: TransitionKind }>(() => ({
+    path: location.pathname,
+    depth: routeDepth(location.pathname),
+    kind: 'none',
+  }));
+
+  let activeKind = navState.kind;
+  if (location.pathname !== navState.path) {
+    const nextDepth = routeDepth(location.pathname);
+    activeKind = computeKind(navState.depth, nextDepth);
+    setNavState({ path: location.pathname, depth: nextDepth, kind: activeKind });
+  }
+
+  const kind: TransitionKind = reducedMotion ? 'none' : activeKind;
+  const variants = getVariants(kind);
+  const routeKey = location.pathname;
+
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.div
+        key={routeKey}
+        initial={variants.initial}
+        animate={variants.animate}
+        exit={variants.exit}
+        transition={
+          kind === 'none'
+            ? { duration: 0 }
+            : { duration: kind === 'fade' ? 0.16 : 0.26, ease: EASE_IOS }
+        }
+        className="absolute inset-0 h-full w-full bg-bg will-change-transform"
+      >
+        <Routes location={location}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/materials" element={<MaterialListPage />} />
+          <Route path="/materials/:id" element={<MaterialDetailPage />} />
+          <Route path="/stand/:stand" element={<StandFinderPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <div className="app-shell">
+        <AppStateProvider>
+          <AnimatedRoutes />
+        </AppStateProvider>
+      </div>
+    </BrowserRouter>
+  );
+}
