@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ImageCarousel } from '@/components/image-carousel';
 import { AppText, Button, Chevrons, Icon, IconButton, Tag } from '@/components/ui';
 import { allInnovationIds, atStand, byId, categoryOf, type Innovation, type Lang, localizedCategory } from '@/data';
-import { tap, useAppState } from '@/state/app-state';
+import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors, space } from '@/theme';
 
 const LONG = 520;
@@ -70,8 +70,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
 
   const goBack = () => {
     tap();
-    if (window.history.length > 1) navigate(-1);
-    else navigate('/materials', { replace: true });
+    navigateBack(navigate, '/materials');
   };
 
   return (

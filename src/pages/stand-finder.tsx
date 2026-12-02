@@ -8,7 +8,7 @@ import { IsoMap } from '@/components/iso-map';
 import { AppText, Button, ExampleBadge, Icon, IconButton, Placeholder } from '@/components/ui';
 import { atStand, byId } from '@/data';
 import { standRouteInfo } from '@/data/venue';
-import { tap } from '@/state/app-state';
+import { navigateBack, tap } from '@/state/app-state';
 import { colors, space } from '@/theme';
 
 const MIN_ZOOM = 0.55;
@@ -114,10 +114,7 @@ export function StandFinderPage() {
     animate(panY, 0, { type: 'spring', stiffness: 320, damping: 28 });
   };
 
-  const goBack = () => {
-    if (window.history.length > 1) navigate(-1);
-    else navigate('/materials', { replace: true });
-  };
+  const goBack = () => navigateBack(navigate, '/materials');
 
   const advance = () => {
     tap(step === 3 ? 'success' : 'select');
@@ -279,80 +276,86 @@ export function StandFinderPage() {
           <Drawer.Portal container={portalContainer}>
             <Drawer.Content
               aria-label={`Route to stand ${stand}`}
-              className="absolute inset-x-0 bottom-0 z-20 flex flex-col border-t border-line bg-surface px-7 pt-2 focus:outline-none"
-              style={{
-                height: EXPANDED_SNAP,
-                paddingBottom: `calc(var(--safe-bottom) + ${compact ? space.md : space.lg}px)`,
-              }}
+              className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col border-t border-line bg-surface px-7 pt-2 focus:outline-none"
             >
-              <button
-                type="button"
-                aria-label={isExpanded ? 'Collapse route steps' : 'Expand route steps'}
-                aria-expanded={isExpanded}
-                onClick={toggleSheet}
-                className="mb-1 flex self-center border-0 bg-transparent px-7 py-2"
-              >
-                <span className="h-1 w-9 rounded-full bg-faint" aria-hidden="true" />
-              </button>
-
-              <Drawer.Title asChild>
-                <AppText as="h2" variant="heading" style={{ fontSize: compact ? '19px' : '21px' }}>
-                  Route to stand {stand}
-                </AppText>
-              </Drawer.Title>
-
-              <Drawer.Description asChild>
-                <AppText as="p" variant="small" color={colors.muted} className="mt-0.5">
-                  <Placeholder>{`~${info.meters} m · ${info.minutes} min walk`}</Placeholder> · from the installation
-                </AppText>
-              </Drawer.Description>
-
               <div
-                className={`flex flex-col transition-opacity duration-150 ${
-                  isExpanded ? 'mt-3.5 gap-3 opacity-100' : 'pointer-events-none h-0 overflow-hidden opacity-0'
-                }`}
-                aria-hidden={!isExpanded}
+                className="flex flex-col"
+                style={{
+                  height: `calc(${isExpanded ? EXPANDED_SNAP : COLLAPSED_SNAP} - 8px)`,
+                  paddingBottom: `calc(var(--safe-bottom) + ${compact ? space.md : space.lg}px)`,
+                }}
               >
-                {steps.map((s, i) => {
-                  const active = step === i + 1 || (step === 0 && i === 0);
-                  const done = step > i + 1;
-                  return (
-                    <div
-                      key={i}
-                      className={`flex items-center gap-3 ${!active && !done && step > 0 ? 'opacity-50' : ''}`}
-                    >
-                      <div
-                        className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-paper"
-                        style={{ backgroundColor: active || done ? colors.paper : 'transparent' }}
-                      >
-                        {done ? (
-                          <Icon name="check" size={14} color={colors.ink} strokeWidth={2.6} />
-                        ) : (
-                          <AppText variant="label" color={active ? colors.ink : colors.text}>
-                            {i + 1}
-                          </AppText>
-                        )}
-                      </div>
-                      <AppText
-                        as="p"
-                        variant="body"
-                        color={colors.textSoft}
-                        className="flex-1"
-                        style={{ fontSize: '14px', lineHeight: '19px' }}
-                      >
-                        {s}
-                      </AppText>
-                    </div>
-                  );
-                })}
-              </div>
+                <Drawer.Handle preventCycle className="!bg-transparent !h-auto !w-auto !opacity-100 mb-1 self-center">
+                  <button
+                    type="button"
+                    aria-label={isExpanded ? 'Collapse route steps' : 'Expand route steps'}
+                    aria-expanded={isExpanded}
+                    onClick={toggleSheet}
+                    className="flex border-0 bg-transparent px-7 py-2"
+                  >
+                    <span className="h-1 w-9 rounded-full bg-faint" aria-hidden="true" />
+                  </button>
+                </Drawer.Handle>
 
-              <div className={isExpanded ? 'mt-auto pt-3' : 'mt-3.5'}>
-                <Button
-                  label={step === 0 ? 'Show me the way' : step < 3 ? 'Next step' : "I'm at the stand"}
-                  variant={step === 3 ? 'accent' : 'primary'}
-                  onClick={advance}
-                />
+                <Drawer.Title asChild>
+                  <AppText as="h2" variant="heading" style={{ fontSize: compact ? '19px' : '21px' }}>
+                    Route to stand {stand}
+                  </AppText>
+                </Drawer.Title>
+
+                <Drawer.Description asChild>
+                  <AppText as="p" variant="small" color={colors.muted} className="mt-0.5">
+                    <Placeholder>{`~${info.meters} m · ${info.minutes} min walk`}</Placeholder> · from the installation
+                  </AppText>
+                </Drawer.Description>
+
+                <div
+                  className={`flex flex-col transition-opacity duration-150 ${
+                    isExpanded ? 'mt-3.5 gap-3 opacity-100' : 'pointer-events-none h-0 overflow-hidden opacity-0'
+                  }`}
+                  aria-hidden={!isExpanded}
+                >
+                  {steps.map((s, i) => {
+                    const active = step === i + 1 || (step === 0 && i === 0);
+                    const done = step > i + 1;
+                    return (
+                      <div
+                        key={i}
+                        className={`flex items-center gap-3 ${!active && !done && step > 0 ? 'opacity-50' : ''}`}
+                      >
+                        <div
+                          className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-paper"
+                          style={{ backgroundColor: active || done ? colors.paper : 'transparent' }}
+                        >
+                          {done ? (
+                            <Icon name="check" size={14} color={colors.ink} strokeWidth={2.6} />
+                          ) : (
+                            <AppText variant="label" color={active ? colors.ink : colors.text}>
+                              {i + 1}
+                            </AppText>
+                          )}
+                        </div>
+                        <AppText
+                          as="p"
+                          variant="body"
+                          color={colors.textSoft}
+                          className="flex-1"
+                          style={{ fontSize: '14px', lineHeight: '19px' }}
+                        >
+                          {s}
+                        </AppText>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-auto pt-3">
+                  <Button
+                    label={step === 0 ? 'Show me the way' : step < 3 ? 'Next step' : "I'm at the stand"}
+                    variant={step === 3 ? 'accent' : 'primary'}
+                    onClick={advance}
+                  />
+                </div>
               </div>
             </Drawer.Content>
           </Drawer.Portal>

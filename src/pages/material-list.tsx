@@ -14,7 +14,7 @@ import {
   search,
   subcategoriesOf,
 } from '@/data';
-import { tap, useAppState } from '@/state/app-state';
+import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors, space, type } from '@/theme';
 
 const catCounts = countBy((i) => i.category.en);
@@ -56,8 +56,7 @@ export function MaterialListPage() {
 
   const goUp = () => {
     tap();
-    if (window.history.length > 1) navigate(-1);
-    else navigate('/', { replace: true });
+    navigateBack(navigate, '/');
   };
 
   return (
@@ -85,7 +84,7 @@ export function MaterialListPage() {
           </AppText>
         </div>
 
-        <div className="mx-5 mt-4 flex h-[44px] items-center gap-2 border border-line bg-surface pl-3">
+        <div className="mx-5 mt-4 flex h-[44px] items-center gap-2 border border-line bg-surface pl-3 transition-colors focus-within:border-paper">
           <Icon name="search" size={18} color={colors.muted} />
           <input
             type="search"

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { NavigateFunction } from 'react-router';
 
 import type { Lang } from '@/data';
 import { colors, type } from '@/theme';
@@ -28,6 +29,16 @@ export const tap = (kind: 'select' | 'success' = 'select') => {
     }
   }
 };
+
+/**
+ * Navigates back within the React Router session if in-app history exists;
+ * otherwise replaces to `fallback` so QR-code deep links never exit the app.
+ */
+export function navigateBack(navigate: NavigateFunction, fallback: string) {
+  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  if (idx > 0) navigate(-1);
+  else navigate(fallback, { replace: true });
+}
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Lang>('en');
