@@ -1,12 +1,14 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { HomePage } from '@/pages/home';
 import { MaterialDetailPage } from '@/pages/material-detail';
 import { MaterialListPage } from '@/pages/material-list';
-import { StandFinderPage } from '@/pages/stand-finder';
 import { AppStateProvider } from '@/state/app-state';
+
+const loadStandFinder = () => import('@/pages/stand-finder').then((m) => ({ default: m.StandFinderPage }));
+const StandFinderPage = lazy(loadStandFinder);
 
 function routeDepth(pathname: string): number {
   if (pathname === '/') return 0;
@@ -113,7 +115,14 @@ function AnimatedRoutes() {
           <Route path="/" element={<HomePage />} />
           <Route path="/materials" element={<MaterialListPage />} />
           <Route path="/materials/:id" element={<MaterialDetailPage />} />
-          <Route path="/stand/:stand" element={<StandFinderPage />} />
+          <Route
+            path="/stand/:stand"
+            element={
+              <Suspense fallback={<div className="h-full w-full bg-bg" />}>
+                <StandFinderPage />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>
@@ -122,6 +131,18 @@ function AnimatedRoutes() {
 }
 
 export function App() {
+  // Prefetch the Stand Finder chunk (map + gesture + drawer) during browser idle time
+  useEffect(() => {
+    const idle =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(() => void loadStandFinder())
+        : window.setTimeout(() => void loadStandFinder(), 1200);
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
+      else clearTimeout(idle);
+    };
+  }, []);
+
   return (
     <BrowserRouter>
       <div className="app-shell">
