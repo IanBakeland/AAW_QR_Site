@@ -143,7 +143,7 @@ export function StandFinderPage() {
       Follow the <Placeholder>{info.aisleLabel}</Placeholder> towards the <Placeholder>{info.zone}</Placeholder>
     </>,
     <>
-      Arrive at stand {stand} — marked orange in <Placeholder>{`Hall ${info.hall}`}</Placeholder>
+      Arrive at stand {stand} — marked blue in <Placeholder>{`Hall ${info.hall}`}</Placeholder>
     </>,
   ];
 

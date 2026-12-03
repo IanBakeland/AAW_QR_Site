@@ -20,8 +20,8 @@ export const colors = {
   inkMuted: 'rgba(10,10,12,0.5)', // secondary text on paper (selected chip count)
   scrim: 'rgba(10,10,12,0.55)',
   dotIdle: 'rgba(255,255,255,0.4)', // inactive carousel dot over photography
-  /** Edition accent: Germany (#E97903, brandbook p.9) because the export is the Frankfurt 2026 edition. */
-  accent: '#E97903',
+  /** Edition accent: Belgium (#0072B6, Pantone 300). */
+  accent: '#0072B6',
 } as const;
 
 /** Product-group colours (styleboard, Le Corbusier mapping). Only for small markers: dots, bars, particles. */
@@ -40,8 +40,8 @@ export const mapColors = {
   boothTop: '#3A3B40',
   boothLeft: '#26272B',
   boothRight: '#1E1F22',
-  targetLeft: '#B85F02', // accent, shaded for the extruded sides
-  targetRight: '#8F4A02',
+  targetLeft: '#005A90', // accent, shaded for the extruded sides
+  targetRight: '#00466F',
   green: '#1A3322',
   greenEdge: '#2D593B',
   seminar: '#18221D',

@@ -233,7 +233,7 @@ export function ExampleBadge({ label = 'Example layout' }: { label?: string }) {
   );
 }
 
-/** Inline value that is NOT in the source data (route distance, hall, aisle): orange and in [brackets]. */
+/** Inline value that is NOT in the source data (route distance, hall, aisle): blue and in [brackets]. */
 export function Placeholder({ children }: { children: string }) {
   return (
     <AppText as="span" color={colors.accent} style={{ fontSize: 'inherit', lineHeight: 'inherit', fontWeight: 400 }}>

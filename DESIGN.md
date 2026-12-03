@@ -18,9 +18,9 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 ## 1. Visual principles
 
 1. **The screen continues the exhibition hall.** Architect@Work venues use black drapery and focused spotlights on physical material samples. The interface acts as that dark room (`#0A0A0C`), letting product photography and crisp white cards stand in the light.
-2. **Monochrome first, colour only as information.** Chrome is strictly black, dark grey, and white. Colour appears only when it carries meaning: the **edition accent** (Germany orange) or a **product-group marker** (Le Corbusier tones).
+2. **Monochrome first, colour only as information.** Chrome is strictly black, dark grey, and white. Colour appears only when it carries meaning: the **edition accent** (Belgium blue `#0072B6`) or a **product-group marker** (Le Corbusier tones).
 3. **Sharp, architectural geometry.** Zero rounded cards, zero drop shadows, zero decorative gradients. Depth is communicated through flat tonal steps (`bg → surface → raised → paper`).
-4. **Honest data presentation.** Real exhibitor content is shown verbatim. Any illustrative element is explicitly flagged with dashed borders or orange `[brackets]`.
+4. **Honest data presentation.** Real exhibitor content is shown verbatim. Any illustrative element is explicitly flagged with dashed borders or blue `[brackets]`.
 5. **Calm, physical motion.** GPU-composited transforms, native scroll-snap momentum, spring map zoom, and slow sine-wave particle drift—never bouncy attention-seeking effects.
 
 ---
@@ -44,9 +44,9 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 | `inkMuted` | `rgba(10,10,12,0.5)` | Count inside a selected white `Chip` |
 | `scrim` | `rgba(10,10,12,0.55)` | Translucent backing for `IconButton`s overlaid on photography |
 | `dotIdle` | `rgba(255,255,255,0.4)` | Inactive carousel slide indicators |
-| `accent` | `#E97903` | Frankfurt / Germany edition colour (brandbook p.9) |
+| `accent` | `#0072B6` | Belgium edition colour (Pantone 300) |
 
-### Strict rules for `accent` (`#E97903`)
+### Strict rules for `accent` (`#0072B6`)
 
 Use `accent` **exclusively** for:
 - Edition city (`FRANKFURT`) on Home and Material List
@@ -56,7 +56,7 @@ Use `accent` **exclusively** for:
 - Brand `>>>` chevrons on the wayfinding link
 - Active subcategory underline, `"Read more"` toggle, and `:active` press state on Home tags
 
-Primary action buttons are always white (`paper`), never orange.
+Primary action buttons are always white (`paper`), never blue.
 
 ### Material group colours (`materialColors`)
 
@@ -71,7 +71,7 @@ Used **only as small visual markers**: 7 px chip dots, 6 px Home tag dots, 3 px 
 
 ### Venue map palette (`mapColors`)
 
-Dark architectural greys (`#141518` to `#3A3B40`) keep halls and booth extrusions recessed behind white route lines and the orange target stand (`#E97903` top face with `#B85F02` / `#8F4A02` shaded sides). Feature green zones and the seminar room use muted architectural greens (`#1A3322` / `#2D593B`).
+Dark architectural greys (`#141518` to `#3A3B40`) keep halls and booth extrusions recessed behind white route lines and the blue target stand (`#0072B6` top face with `#005A90` / `#00466F` shaded sides). Feature green zones and the seminar room use muted architectural greens (`#1A3322` / `#2D593B`).
 
 ---
 
@@ -127,9 +127,9 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 | Component | Appearance | Used for |
 |---|---|---|
 | `<ExampleBadge label="…" />` | Uppercase `9 px` label inside a `1 px` dashed border | Illustrative regions (`Floor plan · mapped stand positions`) |
-| `<Placeholder>…</Placeholder>` | Inline `#E97903` text wrapped in `[brackets]` | Illustrative values (`[left into Hall 1]`, `[~55 m · 1 min walk]`) |
+| `<Placeholder>…</Placeholder>` | Inline `#0072B6` text wrapped in `[brackets]` | Illustrative values (`[left into Hall 1]`, `[~55 m · 1 min walk]`) |
 
-Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [2]`). Never apply orange brackets to real source data.
+Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [2]`). Never apply blue brackets to real source data.
 
 ---
 

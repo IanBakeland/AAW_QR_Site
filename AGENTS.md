@@ -11,9 +11,9 @@ Central instruction guide for AI coding agents and human contributors working on
 ### Non-negotiable rules (in priority order)
 
 1. **Zero invented product facts.** Every exhibitor, title, description, category, subcategory, stand number, image, and Scan & Pin URL comes strictly from `data/source/innovations.xlsx` via `src/data/innovations.json`.
-2. **Honest markers on illustrative content.** Anything not in the Excel export must be visibly marked with `<ExampleBadge />` (whole areas) or `<Placeholder>` (`[orange brackets]` for inline values).
+2. **Honest markers on illustrative content.** Anything not in the Excel export must be visibly marked with `<ExampleBadge />` (whole areas) or `<Placeholder>` (`[blue brackets]` for inline values).
 3. **App-grade mobile web feel.** Keep `100dvh` viewport locking, safe-area insets, 60–120 fps GPU/Canvas animations, and zero dead buttons.
-4. **Strict A@W visual identity.** Follow the monochrome + Germany-orange `#E97903` brand system in [`DESIGN.md`](DESIGN.md).
+4. **Strict A@W visual identity.** Follow the monochrome + Belgium-blue `#0072B6` brand system in [`DESIGN.md`](DESIGN.md).
 
 ---
 

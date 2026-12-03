@@ -205,7 +205,7 @@ npm run preview
 
 ### Content limitations & honest markers
 
-- **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 1, `106+` → Hall 2). Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and orange `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
+- **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 1, `106+` → Hall 2). Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
 - **Simulated Scan & Pin**: The export contains one Scan & Pin URL per *exhibitor* (`pinUrl`), not per product. Pinning is simulated in session state with toast confirmation and progressive haptics.
 - **Bilingual EN | DE scope**: Matches the Frankfurt 2026 export (`TitelEN`/`TitelDE`, `OmschrijvingEN`/`OmschrijvingDE`); UI labels remain in English.
 - **Verbatim source titles**: Truncated titles in the Excel source (e.g. `"…ANTI-GLARE CON"`) are displayed unaltered.
