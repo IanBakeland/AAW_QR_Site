@@ -91,7 +91,7 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 | `body` | 15 px / 22 px | 300 | — | Product descriptions, search input, route steps |
 | `bodyStrong` | 15 px / 20 px | 500 | — | Full-width button labels, wayfinding CTA, pager |
 | `small` | 13 px / 18 px | 300 | — | Card excerpts, subtitles, metadata |
-| `label` | 11 px / 14 px | 700 | `UPPERCASE`, `+0.7px` | Exhibitor name, edition, EN/DE switch, step numbers |
+| `label` | 11 px / 14 px | 700 | `UPPERCASE`, `+0.7px` | Exhibitor name, edition, EN/NL/FR switch, step numbers |
 | `chip` | 12 px / 15 px | 500 | — | Filter chips, static tags, Home tags |
 
 All text renders through `<AppText variant="…" as="…">` to keep semantic HTML (`h1`, `h2`, `p`, `span`) decoupled from typographic styling.
@@ -102,7 +102,7 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 
 - **Spacing scale (`space`)**: `xs: 4 · sm: 8 · md: 12 · lg: 16 · xl: 20 · xxl: 28 · xxxl: 40` (px).
 - **Horizontal padding**: `20 px` (`px-5`) on Home and Material List; `28 px` (`px-7`) on Material Detail and the Stand Finder route sheet for comfortable reading measure.
-- **Touch targets**: Minimum **44 × 44 px** (`touch = 44`), using CSS `::after` hit-area expansion on compact visual pills (`Chip`, Home tags, `EN | DE` radio buttons).
+- **Touch targets**: Minimum **44 × 44 px** (`touch = 44`), using CSS `::after` hit-area expansion on compact visual pills (`Chip`, Home tags, `EN | NL | FR` radio buttons).
 - **Sharp corners**: `border-radius: 0` everywhere except five OS/wireframe conventions:
   1. Toast notification pill (`rounded-full`)
   2. Route step badges (`26 × 26 px` circles)

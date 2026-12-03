@@ -1,5 +1,6 @@
 import { memo } from 'react';
 
+import { type Lang, UI_COPY } from '@/data';
 import {
   BAR_LEFT,
   BAR_RIGHT,
@@ -29,12 +30,14 @@ type Props = {
   mode: '3d' | '2d';
   width: number;
   height: number;
+  lang: Lang;
   /** Precomputed route info from standRouteInfo(stand) to avoid redundant calculation. */
   routeInfo?: StandRouteInfo;
 };
 
 /** Isometric (3D) and top-down (2D) SVG renderer for the illustrative A@W two-hall venue plan. */
-export const IsoMap = memo(function IsoMap({ stand, mode, width, height, routeInfo }: Props) {
+export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, routeInfo }: Props) {
+  const t = UI_COPY[lang];
   const iso = mode === '3d';
   // Isometric 30° projection: maps floor (x, y) onto diamond axes and lifts height `z` straight up.
   const p = (x: number, y: number, z = 0): Point2D =>
@@ -140,7 +143,7 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, routeIn
       width={width * 3}
       height={height * 3}
       viewBox={vb.join(' ')}
-      aria-label={`Venue floor plan highlighting route to Stand ${stand}`}
+      aria-label={t.mapAria(stand)}
       role="img"
       className="block select-none"
     >
@@ -167,9 +170,9 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, routeIn
         return <line key={`t-${i}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={mapColors.carpet} strokeWidth={1} />;
       })}
 
-      {hallLabel(15.2, 17.2, 'HALL [1]')}
+      {hallLabel(15.2, 17.2, t.hallMapLabel(1))}
       {hallLabel(22.5, 18.4, 'IN · TRANSIT')}
-      {hallLabel(30.5, 17.6, 'HALL [2]')}
+      {hallLabel(30.5, 17.6, t.hallMapLabel(2))}
 
       {/* Walking route dashed line */}
       <polyline
@@ -226,8 +229,8 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, routeIn
       {/* You are here marker + callouts */}
       <circle cx={yx} cy={yy} r={9} fill={colors.text} opacity={0.18} />
       <circle cx={yx} cy={yy} r={4.5} fill={colors.text} />
-      {label(yx, yy, 'You are here · transit hall')}
-      {label(tx, ty - 4, `Stand ${stand}`, true)}
+      {label(yx, yy, t.youAreHere)}
+      {label(tx, ty - 4, t.standTag(stand), true)}
     </svg>
   );
 });

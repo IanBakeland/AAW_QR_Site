@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { ParticleField } from '@/components/particle-field';
-import { AppText, Icon, Logo } from '@/components/ui';
-import { categoryOfSub, countBy, edition, innovations, type Lang, localizedSub } from '@/data';
+import { AppText, Icon, LanguageSwitch, Logo } from '@/components/ui';
+import { categoryOfSub, countBy, edition, innovations, type Lang, localizedSub, UI_COPY } from '@/data';
 import { tap, useAppState } from '@/state/app-state';
 import { colors, materialColors, space } from '@/theme';
 
@@ -34,7 +34,7 @@ const colorOfSub = (sub: string) => categoryOfSub(sub)?.color ?? materialColors.
 type PlacedTag = { sub: string; label: string; left: number; top: number; maxWidth: number };
 
 /**
- * Places tags from the 402×874 Figma coordinates while clamping right-edge overflow (e.g. longer DE labels)
+ * Places tags from the 402×874 Figma coordinates while clamping right-edge overflow (e.g. longer NL/FR labels)
  * and nudging vertically when compact heights (such as iPhone SE) compress adjacent rows.
  */
 function placeTags(width: number, height: number, lang: Lang, compact: boolean): PlacedTag[] {
@@ -56,7 +56,7 @@ function placeTags(width: number, height: number, lang: Lang, compact: boolean):
   });
 
   // Iterative 4-pass collision solver: Figma positions assume a fixed 402×874 English screen,
-  // so shorter phones (iPhone SE) or longer German labels can cause tags to overlap.
+  // so shorter phones (iPhone SE) or longer Dutch/French labels can cause tags to overlap.
   // Each pass tries horizontal separation first to keep the staggered silhouette, then nudges vertically.
   for (let pass = 0; pass < 4; pass++) {
     for (let i = 0; i < items.length; i++) {
@@ -95,7 +95,8 @@ function placeTags(width: number, height: number, lang: Lang, compact: boolean):
 }
 
 export function HomePage() {
-  const { lang } = useAppState();
+  const { lang, setLang } = useAppState();
+  const t = UI_COPY[lang];
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 });
 
@@ -131,37 +132,47 @@ export function HomePage() {
     >
       <header className="flex items-start justify-between px-5">
         <Logo />
-        <div className="flex flex-col items-end select-none">
-          <AppText
-            variant="label"
-            color={colors.accent}
-            style={{ fontSize: '12px', lineHeight: '15px', letterSpacing: '0.9px' }}
-          >
-            {edition.city}
-          </AppText>
-          <AppText
-            variant="label"
-            color={colors.textSoft}
-            style={{ fontSize: '12px', lineHeight: '15px', letterSpacing: '0.9px', fontWeight: 400 }}
-          >
-            {edition.year}
-          </AppText>
+        <div className="flex flex-col items-end gap-1.5 select-none">
+          <div className="flex items-baseline gap-1.5">
+            <AppText
+              variant="label"
+              color={colors.accent}
+              style={{ fontSize: '11px', lineHeight: '14px', letterSpacing: '0.9px' }}
+            >
+              {edition.city}
+            </AppText>
+            <AppText
+              variant="label"
+              color={colors.textSoft}
+              style={{ fontSize: '11px', lineHeight: '14px', letterSpacing: '0.9px', fontWeight: 400 }}
+            >
+              {edition.year}
+            </AppText>
+          </div>
+          <LanguageSwitch
+            compact
+            lang={lang}
+            onChange={(next) => {
+              tap();
+              setLang(next);
+            }}
+          />
         </div>
       </header>
 
-      <AppText as="p" variant="small" color={colors.muted} className="mt-3 max-w-[320px] px-5">
-        Every particle is a real innovation at this edition. Tap a material group to explore it.
+      <AppText as="p" variant="small" color={colors.muted} className="mt-3 max-w-[336px] px-5">
+        {t.homeIntro}
       </AppText>
 
       <div ref={stageRef} className="relative mt-2 min-h-0 flex-1">
         <ParticleField width={stage.width} height={stage.height} frameTop={FRAME_TOP} frameHeight={FRAME_HEIGHT} />
-        <nav aria-label="Material subcategories" className="absolute inset-0">
+        <nav aria-label={t.subcategoriesNav} className="absolute inset-0">
           {placed.map(({ sub, label, left, top, maxWidth }) => (
             <Link
               key={sub}
               to={`/materials?sub=${encodeURIComponent(sub)}`}
               onClick={() => tap()}
-              aria-label={`${label}, ${subCounts[sub] ?? 0} innovations`}
+              aria-label={`${label}, ${t.innovationsCount(subCounts[sub] ?? 0)}`}
               className={`absolute inline-flex items-center bg-paper no-underline transition-colors duration-75 hover:bg-paper/90 active:bg-accent select-none after:absolute after:-inset-y-2 after:-inset-x-1 after:content-[''] ${
                 compact ? 'gap-[5px] px-[7px] py-[3px]' : 'gap-1.5 px-[9px] py-[5px]'
               }`}
@@ -195,7 +206,7 @@ export function HomePage() {
           className="inline-flex min-h-[56px] flex-col items-center justify-center gap-2 px-6 no-underline transition-opacity duration-100 hover:opacity-85 active:opacity-60 select-none"
         >
           <AppText variant="label" color={colors.textSoft}>
-            All {innovations.length} innovations
+            {t.allInnovations(innovations.length)}
           </AppText>
           <Icon name="down" size={compact ? 24 : 30} color={colors.text} />
         </Link>

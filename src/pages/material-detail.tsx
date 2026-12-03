@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ImageCarousel } from '@/components/image-carousel';
-import { AppText, Button, Chevrons, Icon, IconButton, Tag } from '@/components/ui';
-import { allInnovationIds, atStand, byId, categoryOf, type Innovation, type Lang, localizedCategory } from '@/data';
+import { AppText, Button, Chevrons, Icon, IconButton, LanguageSwitch, Tag } from '@/components/ui';
+import { allInnovationIds, atStand, byId, categoryOf, type Innovation, localizedCategory, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors, space } from '@/theme';
 
@@ -13,16 +13,18 @@ const LONG = 520;
 export function MaterialDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { lang } = useAppState();
+  const t = UI_COPY[lang];
   const item = byId(decodeURIComponent(id));
 
   if (!item) {
     return (
       <main className="flex h-full w-full flex-col items-center justify-center gap-4 bg-bg p-7">
         <AppText as="h1" variant="heading">
-          Innovation not found
+          {t.notFoundTitle}
         </AppText>
         <div className="w-full max-w-[260px]">
-          <Button label="Back to innovations" onClick={() => navigate('/materials', { replace: true })} />
+          <Button label={t.backToInnovations} onClick={() => navigate('/materials', { replace: true })} />
         </div>
       </main>
     );
@@ -35,6 +37,7 @@ export function MaterialDetailPage() {
 function MaterialDetailView({ item }: { item: Innovation }) {
   const navigate = useNavigate();
   const { lang, setLang, pinned, togglePin, results } = useAppState();
+  const t = UI_COPY[lang];
   const [expanded, setExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [viewWidth, setViewWidth] = useState(390);
@@ -84,37 +87,26 @@ function MaterialDetailView({ item }: { item: Innovation }) {
         className="h-full w-full overflow-y-auto overscroll-y-contain"
         style={{ paddingBottom: `calc(var(--safe-bottom) + ${space.xxxl}px)` }}
       >
-        <ImageCarousel images={item.images} title={item.title[lang]} categoryColor={cat.color} height={heroH} />
+        <ImageCarousel
+          images={item.images}
+          title={item.title[lang]}
+          categoryColor={cat.color}
+          height={heroH}
+          lang={lang}
+        />
 
         <div className="flex flex-col gap-4 px-7 pt-7">
           <div className="flex items-center gap-3">
             <AppText variant="label" color={colors.muted} lines={1} className="min-w-0 flex-1">
               {item.exhibitor}
             </AppText>
-            {/* Wireframe shows EN | NL; the Frankfurt export contains EN and DE texts, so the switch is EN | DE */}
-            <div role="radiogroup" aria-label="Content language" className="flex shrink-0 border border-paper">
-              {(['en', 'de'] as Lang[]).map((l) => {
-                const selected = lang === l;
-                return (
-                  <button
-                    key={l}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => {
-                      tap();
-                      setLang(l);
-                    }}
-                    className="relative flex min-w-[38px] items-center justify-center border-0 px-[11px] py-1.5 select-none after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']"
-                    style={{ backgroundColor: selected ? colors.paper : 'transparent' }}
-                  >
-                    <AppText variant="label" color={selected ? colors.ink : colors.muted}>
-                      {l}
-                    </AppText>
-                  </button>
-                );
-              })}
-            </div>
+            <LanguageSwitch
+              lang={lang}
+              onChange={(next) => {
+                tap();
+                setLang(next);
+              }}
+            />
           </div>
 
           <AppText as="h1" variant="title">
@@ -122,7 +114,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
           </AppText>
 
           <div className="flex flex-wrap gap-2">
-            <Tag label={`Stand ${item.stand}`} strong />
+            <Tag label={t.standTag(item.stand)} strong />
             <Tag label={localizedCategory(item.category.en, lang)} />
             <Tag label={item.subcategory[lang]} />
           </div>
@@ -143,14 +135,14 @@ function MaterialDetailView({ item }: { item: Innovation }) {
                 className="relative mt-2 border-0 bg-transparent p-0 after:absolute after:-inset-2.5 after:content-['']"
               >
                 <AppText variant="label" color={colors.accent}>
-                  {expanded ? 'Show less' : 'Read more'}
+                  {expanded ? t.showLess : t.readMore}
                 </AppText>
               </button>
             ) : null}
           </div>
 
           <Button
-            label={isPinned ? 'Pinned via Scan & Pin' : 'Pin this material'}
+            label={isPinned ? t.pinnedViaScanPin : t.pinMaterial}
             icon={isPinned ? 'check' : 'pin'}
             variant={isPinned ? 'accent' : 'primary'}
             onClick={() => togglePin(item.id)}
@@ -163,10 +155,10 @@ function MaterialDetailView({ item }: { item: Innovation }) {
           >
             <div className="min-w-0 flex-1">
               <AppText as="div" variant="bodyStrong">
-                Find it at stand {item.stand}
+                {t.findAtStand(item.stand)}
               </AppText>
               <AppText as="div" variant="small" color={colors.muted}>
-                Route from the installation
+                {t.routeFromInstallation}
               </AppText>
             </div>
             <Chevrons />
@@ -176,7 +168,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
             <>
               <hr className="my-1 border-0 border-t border-line" />
               <AppText as="h2" variant="heading">
-                More at stand {item.stand}
+                {t.moreAtStandHeading(item.stand)}
               </AppText>
               <div className="flex flex-col gap-3">
                 {more.map((m) => (
@@ -212,7 +204,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
             </>
           ) : null}
 
-          <nav aria-label="Result pagination" className="flex items-center justify-between pt-3">
+          <nav aria-label={t.paginationAria} className="flex items-center justify-between pt-3">
             <button
               type="button"
               disabled={!prev}
@@ -221,7 +213,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
             >
               <Icon name="back" size={18} />
               <AppText variant="bodyStrong" style={{ fontSize: '14px' }}>
-                Previous
+                {t.previous}
               </AppText>
             </button>
 
@@ -236,7 +228,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
               className="inline-flex min-h-[44px] items-center gap-1.5 border-0 bg-transparent p-0 transition-opacity duration-100 disabled:opacity-30"
             >
               <AppText variant="bodyStrong" style={{ fontSize: '14px' }}>
-                Next
+                {t.next}
               </AppText>
               <Icon name="forward" size={18} />
             </button>
@@ -262,12 +254,12 @@ function MaterialDetailView({ item }: { item: Innovation }) {
         className="pointer-events-none absolute inset-x-4 z-30 flex justify-between"
         style={{ top: `calc(var(--safe-top) + ${space.sm}px)` }}
       >
-        <IconButton onDark aria-label="Back" onClick={goBack} className="pointer-events-auto">
+        <IconButton onDark aria-label={t.back} onClick={goBack} className="pointer-events-auto">
           <Icon name="back" />
         </IconButton>
         <IconButton
           onDark
-          aria-label={isPinned ? 'Unpin material' : 'Pin material'}
+          aria-label={isPinned ? t.unpinMaterial : t.pinMaterial}
           aria-pressed={isPinned}
           onClick={() => togglePin(item.id)}
           className="pointer-events-auto"

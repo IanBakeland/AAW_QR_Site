@@ -88,7 +88,7 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
     └── pages/
         ├── home.tsx              # / — Particle cloud + collision-free subcategory tags
         ├── material-list.tsx     # /materials — Search, group/subcategory filters, card list
-        ├── material-detail.tsx   # /materials/:id — Carousel, EN/DE, pin, stand link, pager
+        ├── material-detail.tsx   # /materials/:id — Carousel, EN/NL/FR, pin, stand link, pager
         └── stand-finder.tsx      # /stand/:stand — Pinch-zoom map + Vaul route sheet
 ```
 

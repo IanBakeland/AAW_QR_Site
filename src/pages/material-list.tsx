@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { MaterialCard } from '@/components/material-card';
-import { AppText, Chip, Icon, IconButton } from '@/components/ui';
+import { AppText, Chip, Icon, IconButton, LanguageSwitch } from '@/components/ui';
 import {
   categories,
   categoryOfSub,
@@ -13,6 +13,7 @@ import {
   localizedSub,
   search,
   subcategoriesOf,
+  UI_COPY,
 } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors, space, type } from '@/theme';
@@ -25,7 +26,8 @@ export function MaterialListPage() {
   const initialSub = searchParams.get('sub') ?? undefined;
   const initialCat = initialSub ? categoryOfSub(initialSub)?.key : undefined;
 
-  const { lang, pinned, togglePin, setResults } = useAppState();
+  const { lang, setLang, pinned, togglePin, setResults } = useAppState();
+  const t = UI_COPY[lang];
   const [cat, setCat] = useState<string | undefined>(initialCat);
   const [sub, setSub] = useState<string | undefined>(initialSub);
   const [query, setQuery] = useState('');
@@ -67,15 +69,25 @@ export function MaterialListPage() {
       style={{ paddingTop: 'var(--safe-top)' }}
     >
       <header className="shrink-0 border-b border-line">
-        <div className="flex justify-center">
-          <IconButton aria-label="Back to overview" onClick={goUp}>
+        <div className="relative flex items-center justify-center px-5">
+          <IconButton aria-label={t.backToOverview} onClick={goUp}>
             <Icon name="down" size={26} rotate={180} />
           </IconButton>
+          <div className="absolute right-5">
+            <LanguageSwitch
+              compact
+              lang={lang}
+              onChange={(next) => {
+                tap();
+                setLang(next);
+              }}
+            />
+          </div>
         </div>
 
         <div className="mt-1 flex items-end justify-between px-5">
           <AppText as="h1" variant="display">
-            Innovations
+            {t.innovationsHeading}
           </AppText>
           <AppText variant="label" color={colors.muted} className="mb-[5px]">
             {data.length} ·{' '}
@@ -92,8 +104,8 @@ export function MaterialListPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search material, exhibitor or stand"
-            aria-label="Search material, exhibitor or stand"
+            placeholder={t.searchPlaceholder}
+            aria-label={t.searchPlaceholder}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
@@ -102,7 +114,7 @@ export function MaterialListPage() {
           />
           {query ? (
             <IconButton
-              aria-label="Clear search"
+              aria-label={t.clearSearch}
               onClick={() => setQuery('')}
               style={{ width: 36, height: 36 }}
             >
@@ -114,11 +126,11 @@ export function MaterialListPage() {
         <div
           ref={catRowRef}
           role="region"
-          aria-label="Product groups"
+          aria-label={t.productGroupsRegion}
           className="no-scrollbar flex gap-2 overflow-x-auto px-5 py-3"
         >
           <Chip
-            label={lang === 'en' ? 'All' : 'Alle'}
+            label={t.allFilter}
             count={innovations.length}
             selected={!cat}
             onClick={() => pickCat()}
@@ -147,7 +159,7 @@ export function MaterialListPage() {
           <div
             ref={subRowRef}
             role="region"
-            aria-label="Subcategories"
+            aria-label={t.subcategoriesRegion}
             className="no-scrollbar flex gap-2 overflow-x-auto px-5 pb-3"
           >
             {subcategoriesOf(cat).map((s) => {
@@ -181,7 +193,7 @@ export function MaterialListPage() {
       </header>
 
       <section
-        aria-label="Innovations list"
+        aria-label={t.innovationsListRegion}
         className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 pt-5"
         style={{ paddingBottom: `calc(var(--safe-bottom) + ${space.xxxl}px)` }}
       >
@@ -201,10 +213,10 @@ export function MaterialListPage() {
         ) : (
           <div className="flex flex-col items-start gap-2 pt-7">
             <AppText as="h2" variant="heading">
-              No innovations found
+              {t.noResultsTitle}
             </AppText>
             <AppText as="p" variant="small" color={colors.muted}>
-              {query.trim() ? `Nothing matches “${query}” in this selection.` : 'No innovations in this selection.'}
+              {query.trim() ? t.noResultsQuery(query) : t.noResultsEmpty}
             </AppText>
             <button
               type="button"
@@ -215,7 +227,7 @@ export function MaterialListPage() {
               className="mt-2 border-0 bg-paper px-3 py-2.5 transition-opacity duration-100 hover:opacity-90 active:opacity-65"
             >
               <AppText variant="chip" color={colors.ink}>
-                Clear search and filters
+                {t.clearSearchAndFilters}
               </AppText>
             </button>
           </div>

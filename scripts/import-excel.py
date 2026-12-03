@@ -15,15 +15,46 @@ REQUIRED_COLUMNS = (
     "Standnummer",
     "Scan & Pin QR",
     "TitelEN",
-    "TitelDE",
     "OmschrijvingEN",
-    "OmschrijvingDE",
     "CategorieEN",
-    "CategorieDE",
     "SubcategorieEN",
-    "SubcategorieDE",
     "Afbeeldingen",
 )
+
+CATEGORY_TRANSLATIONS = {
+    "Interior finishing": ("Binnenafwerking", "Aménagement intérieur"),
+    "Building systems": ("Technieken", "Techniques"),
+    "Carcass, building envelope": ("Ruwbouw, gebouwschil", "Gros œuvre, enveloppe du bâtiment"),
+    "Software & Digital Services": ("Software & digitale diensten", "Logiciels & services numériques"),
+}
+
+SUBCATEGORY_TRANSLATIONS = {
+    "Ceilings": ("Plafonds", "Plafonds"),
+    "Decorative panels": ("Decoratieve panelen", "Panneaux décoratifs"),
+    "Door fittings": ("Deurbeslag", "Quincaillerie de bâtiment"),
+    "Electricity and controls": ("Elektriciteit en domotica", "Électricité et domotique"),
+    "Exterior joinery": ("Buitenschrijnwerk", "Menuiserie extérieure"),
+    "Façade and exterior cladding": ("Gevel- en buitenbekleding", "Façades et bardages"),
+    "Fixed lighting": ("Vaste verlichting", "Éclairage fixe"),
+    "Hard Flooring": ("Harde vloerbekleding", "Sols durs"),
+    "Heating, air conditioning": ("Verwarming, klimaatregeling", "Chauffage, climatisation"),
+    "Insulation, air and water tightness": ("Isolatie, lucht- en waterdichtheid", "Isolation, étanchéité à l’air et à l’eau"),
+    "Interior joinery": ("Binnenschrijnwerk", "Menuiserie intérieure"),
+    "Interior layout/design": ("Interieurinrichting", "Agencement intérieur"),
+    "Other Building systems": ("Overige technieken", "Autres techniques"),
+    "Other Carcass, building envelope": ("Overige ruwbouw en gebouwschil", "Autres gros œuvre et enveloppe"),
+    "Other Interior finishing": ("Overige binnenafwerking", "Autres aménagements intérieurs"),
+    "Paints and adhesives": ("Verven en lijmen", "Peintures et colles"),
+    "Partition walls and acoustic walls": ("Scheidingswanden en akoestische wanden", "Cloisons et parois acoustiques"),
+    "Plumbing": ("Sanitaire leidingen en afvoer", "Plomberie et évacuation"),
+    "Renewable energy": ("Hernieuwbare energie", "Énergies renouvelables"),
+    "Roof construction, loadbearing structures": ("Dakconstructies en draagstructuren", "Charpentes et structures portantes"),
+    "Roof covering": ("Dakbedekking", "Couverture de toiture"),
+    "Sanitary ware": ("Sanitair", "Sanitaires"),
+    "Services, ICT and media": ("Diensten, ICT en media", "Services, TIC et médias"),
+    "Soft Flooring": ("Zachte vloerbekleding", "Sols souples"),
+    "Wall coverings": ("Wandbekleding", "Revêtements muraux"),
+}
 
 
 def clean(value) -> str:
@@ -48,6 +79,13 @@ def main() -> None:
         if missing:
             sys.exit(f"Error: missing required column(s) in {src}: {', '.join(missing)}")
 
+        # Preserve existing NL/FR prototype translations when re-importing an export without NL/FR columns.
+        dest = ROOT / "src/data/innovations.json"
+        existing_by_key = {}
+        if dest.is_file():
+            for item in json.loads(dest.read_text(encoding="utf-8")):
+                existing_by_key[(item.get("exhibitor", ""), item.get("title", {}).get("en", ""))] = item
+
         out, seen, dupes = [], set(), 0
         for r in rows:
             c = {h: clean(v) for h, v in zip(header, r)}
@@ -63,22 +101,44 @@ def main() -> None:
             seen.add(key)
             # Excel numeric cells can arrive as floats like "42.0", so convert via float() before int().
             stand = int(float(c["Standnummer"]))
+
+            prev = existing_by_key.get((c["Exposant"], c["TitelEN"]), {})
+            cat_en = c["CategorieEN"]
+            sub_en = c["SubcategorieEN"]
+            cat_nl_default, cat_fr_default = CATEGORY_TRANSLATIONS.get(cat_en, (cat_en, cat_en))
+            sub_nl_default, sub_fr_default = SUBCATEGORY_TRANSLATIONS.get(sub_en, (sub_en, sub_en))
+
             out.append({
                 "id": f"{stand}-{len(out) + 1}",  # stable while the export order is stable
                 "exhibitor": c["Exposant"],
                 "stand": stand,
                 "pinUrl": pin,  # Scan & Pin link is per exhibitor, not per product
-                "title": {"en": c["TitelEN"], "de": c["TitelDE"]},
-                "description": {"en": c["OmschrijvingEN"], "de": c["OmschrijvingDE"]},
-                "category": {"en": c["CategorieEN"], "de": c["CategorieDE"]},
-                "subcategory": {"en": c["SubcategorieEN"], "de": c["SubcategorieDE"]},
+                "title": {
+                    "en": c["TitelEN"],
+                    "nl": c.get("TitelNL") or prev.get("title", {}).get("nl") or c["TitelEN"],
+                    "fr": c.get("TitelFR") or prev.get("title", {}).get("fr") or c["TitelEN"],
+                },
+                "description": {
+                    "en": c["OmschrijvingEN"],
+                    "nl": c.get("OmschrijvingNL") or prev.get("description", {}).get("nl") or c["OmschrijvingEN"],
+                    "fr": c.get("OmschrijvingFR") or prev.get("description", {}).get("fr") or c["OmschrijvingEN"],
+                },
+                "category": {
+                    "en": cat_en,
+                    "nl": c.get("CategorieNL") or cat_nl_default,
+                    "fr": c.get("CategorieFR") or cat_fr_default,
+                },
+                "subcategory": {
+                    "en": sub_en,
+                    "nl": c.get("SubcategorieNL") or sub_nl_default,
+                    "fr": c.get("SubcategorieFR") or sub_fr_default,
+                },
                 # source uses http:// which redirects; the same files are served over https
                 "images": [u.strip().replace("http://", "https://", 1) for u in c["Afbeeldingen"].split(",") if u.strip()],
             })
     finally:
         wb.close()
 
-    dest = ROOT / "src/data/innovations.json"
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(out)} innovations ({dupes} duplicate rows skipped) -> {dest.relative_to(ROOT)}")
 

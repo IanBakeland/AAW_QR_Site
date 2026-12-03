@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router';
 
-import type { Lang } from '@/data';
+import { detectDeviceLang, type Lang, UI_COPY } from '@/data';
 import { colors, type } from '@/theme';
 
 /** Prototype state only: nothing is persisted, everything resets on reload. */
@@ -44,12 +44,19 @@ export function navigateBack(navigate: NavigateFunction, fallback: string) {
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>('en');
+  // Initialize language from the visitor's browser/device locale (en / nl / fr, fallback en).
+  const [lang, setLang] = useState<Lang>(detectDeviceLang);
+  const langRef = useRef(lang);
   const [pinned, setPinned] = useState<Set<string>>(() => new Set());
   const pinnedRef = useRef(pinned);
   const [results, setResults] = useState<string[]>([]);
   const [toastItem, setToastItem] = useState<{ id: number; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    langRef.current = lang;
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -71,7 +78,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       pinnedRef.current = next;
       setPinned(next);
       tap(wasPinned ? 'select' : 'success');
-      toast(wasPinned ? 'Removed from your pins' : 'Pinned via Scan & Pin ✓');
+      const t = UI_COPY[langRef.current];
+      toast(wasPinned ? t.unpinnedToast : t.pinnedToast);
     },
     [toast],
   );

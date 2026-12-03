@@ -5,10 +5,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Drawer } from 'vaul';
 
 import { IsoMap } from '@/components/iso-map';
-import { AppText, ExampleBadge, Icon, IconButton, Placeholder } from '@/components/ui';
-import { atStand, byId } from '@/data';
+import { AppText, ExampleBadge, Icon, IconButton, LanguageSwitch, Placeholder } from '@/components/ui';
+import { atStand, byId, localizeAisle, localizeZone, UI_COPY } from '@/data';
 import { standRouteInfo } from '@/data/venue';
-import { navigateBack, tap } from '@/state/app-state';
+import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors, space } from '@/theme';
 
 const MIN_ZOOM = 0.55;
@@ -26,6 +26,8 @@ export function StandFinderPage() {
   const from = searchParams.get('from') ?? undefined;
   const exhibitor = (from && byId(from)?.exhibitor) || atStand(stand)[0]?.exhibitor || '';
 
+  const { lang, setLang } = useAppState();
+  const t = UI_COPY[lang];
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
   const [snap, setSnap] = useState<number | string | null>(EXPANDED_SNAP);
 
@@ -127,13 +129,18 @@ export function StandFinderPage() {
   const info = standRouteInfo(stand);
   const steps = [
     <>
-      From the installation in the transit hall, walk <Placeholder>{`${info.direction} into Hall ${info.hall}`}</Placeholder>
+      {t.step1Prefix}
+      <Placeholder>{t.step1Target(info.direction, info.hall)}</Placeholder>
     </>,
     <>
-      Follow the <Placeholder>{info.aisleLabel}</Placeholder> towards the <Placeholder>{info.zone}</Placeholder>
+      {t.step2Prefix}
+      <Placeholder>{localizeAisle(info.aisleLabel, lang)}</Placeholder>
+      {t.step2Mid}
+      <Placeholder>{localizeZone(info.zone, lang)}</Placeholder>
     </>,
     <>
-      Arrive at stand {stand} — marked blue in <Placeholder>{`Hall ${info.hall}`}</Placeholder>
+      {t.step3Prefix(stand)}
+      <Placeholder>{t.hallPlaceholder(info.hall)}</Placeholder>
     </>,
   ];
 
@@ -145,9 +152,9 @@ export function StandFinderPage() {
       className="relative flex h-full w-full flex-col overflow-hidden bg-bg"
       style={{ paddingTop: 'var(--safe-top)' }}
     >
-      <header className="flex shrink-0 items-center gap-1 px-2 py-2">
+      <header className="flex shrink-0 items-center gap-1 pr-4 pl-2 py-2">
         <IconButton
-          aria-label="Back"
+          aria-label={t.back}
           onClick={() => {
             tap();
             goBack();
@@ -160,9 +167,17 @@ export function StandFinderPage() {
             {exhibitor}
           </AppText>
           <AppText as="h1" variant="heading" style={{ fontSize: '22px', lineHeight: '26px' }}>
-            Stand {stand}
+            {t.standTag(stand)}
           </AppText>
         </div>
+        <LanguageSwitch
+          compact
+          lang={lang}
+          onChange={(next) => {
+            tap();
+            setLang(next);
+          }}
+        />
       </header>
 
       {/* Interactive map viewport; bottom margin reserves the collapsed sheet height so the route stays centered above it */}
@@ -190,6 +205,7 @@ export function StandFinderPage() {
               mode={mode}
               width={mapSize.width}
               height={mapSize.height}
+              lang={lang}
               routeInfo={info}
             />
           </motion.div>
@@ -207,7 +223,7 @@ export function StandFinderPage() {
                 key={m}
                 type="button"
                 aria-pressed={activeMode}
-                aria-label={`${m.toUpperCase()} view`}
+                aria-label={t.viewModeAria(m)}
                 onClick={() => {
                   tap();
                   setMode(m);
@@ -224,7 +240,7 @@ export function StandFinderPage() {
 
           <button
             type="button"
-            aria-label="Zoom in"
+            aria-label={t.zoomIn}
             onClick={() => springZoom(transformRef.current.z + 0.35)}
             className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-raised transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
           >
@@ -233,7 +249,7 @@ export function StandFinderPage() {
 
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={t.zoomOut}
             onClick={() => springZoom(transformRef.current.z - 0.35)}
             className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-raised transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
           >
@@ -242,7 +258,7 @@ export function StandFinderPage() {
 
           <button
             type="button"
-            aria-label="Reset map view"
+            aria-label={t.resetMapView}
             onClick={resetView}
             className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-raised transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
           >
@@ -251,7 +267,7 @@ export function StandFinderPage() {
         </div>
 
         <div className="pointer-events-none absolute right-[76px] bottom-3 left-4 z-10">
-          <ExampleBadge label="Floor plan · mapped stand positions" />
+          <ExampleBadge label={t.floorPlanBadge} />
         </div>
       </div>
 
@@ -272,7 +288,7 @@ export function StandFinderPage() {
             {/* Vaul computes pixel snap offsets from the full container height, so Content must stay `h-full`
                 while this inner wrapper matches the active snap height. */}
             <Drawer.Content
-              aria-label={`Route to stand ${stand}`}
+              aria-label={t.routeToStand(stand)}
               className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col border-t border-line bg-surface px-7 pt-2 focus:outline-none"
             >
               <div
@@ -285,7 +301,7 @@ export function StandFinderPage() {
                 <Drawer.Handle preventCycle className="!bg-transparent !h-auto !w-auto !opacity-100 mb-1 self-center">
                   <button
                     type="button"
-                    aria-label={isExpanded ? 'Collapse route steps' : 'Expand route steps'}
+                    aria-label={isExpanded ? t.collapseSteps : t.expandSteps}
                     aria-expanded={isExpanded}
                     onClick={toggleSheet}
                     className="flex border-0 bg-transparent px-7 py-2"
@@ -296,13 +312,13 @@ export function StandFinderPage() {
 
                 <Drawer.Title asChild>
                   <AppText as="h2" variant="heading" style={{ fontSize: compact ? '19px' : '21px' }}>
-                    Route to stand {stand}
+                    {t.routeToStand(stand)}
                   </AppText>
                 </Drawer.Title>
 
                 <Drawer.Description asChild>
                   <AppText as="p" variant="small" color={colors.muted} className="mt-0.5">
-                    <Placeholder>{`~${info.meters} m · ${info.minutes} min walk`}</Placeholder> · from the installation
+                    <Placeholder>{t.walkSummary(info.meters, info.minutes)}</Placeholder> · {t.fromInstallation}
                   </AppText>
                 </Drawer.Description>
 

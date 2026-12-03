@@ -22,7 +22,7 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 |---|---|---|
 | `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` particle cloud where every particle represents a real exhibition product, surrounded by collision-free subcategory tags. |
 | `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts, and one-tap Scan & Pin on cards. |
-| `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | DE` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
+| `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
 
 ---
@@ -67,7 +67,7 @@ flowchart LR
 ### How the main systems communicate
 
 1. **Build-time data compilation**: `scripts/import-excel.py` validates column headers in `innovations.xlsx`, strips exact duplicate rows (10 in the Frankfurt export), rewrites `http://` image URLs to `https://`, and outputs `src/data/innovations.json`.
-2. **Pre-indexed data layer (`src/data/index.ts`)**: At startup, all 214 items are indexed once into JavaScript `Map` structures (`byId`, `atStand`, `categoryOf`, `subcategoriesOf`, German category/subcategory labels, and lowercase EN/DE search haystacks). Every runtime lookup runs in **O(1)** time.
+2. **Pre-indexed data layer (`src/data/index.ts`)**: At startup, all 214 items are indexed once into JavaScript `Map` structures (`byId`, `atStand`, `categoryOf`, `subcategoriesOf`, EN/NL/FR category/subcategory labels, and lowercase EN/NL/FR search haystacks). Every runtime lookup runs in **O(1)** time.
 3. **Decoupled venue model (`src/data/venue.ts`)**: Computes the illustrative two-hall floor plan, pre-sorts booth blocks in isometric painter's order, and caches `standRouteInfo(stand)` results—completely separated from the `<svg>` renderer in `src/components/iso-map.tsx`.
 4. **Session state (`src/state/app-state.tsx`)**: A single `AppStateProvider` holds `lang`, `pinned`, `results` (for Previous/Next paging on detail), and `toast()`. Nothing is stored in `localStorage` so shared demo phones reset cleanly on reload.
 5. **Directional router (`src/app.tsx`)**: Tracks route depth (`Home 0 → List 1 → Detail 2 → Stand 3`) to coordinate vertical sheet slides (`Home ↔ List`), horizontal push/pop transitions (`List ↔ Detail ↔ Stand`), and idle-time prefetching of the lazy `StandFinderPage` chunk.
@@ -207,7 +207,7 @@ npm run preview
 
 - **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 1, `106+` → Hall 2). Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
 - **Simulated Scan & Pin**: The export contains one Scan & Pin URL per *exhibitor* (`pinUrl`), not per product. Pinning is simulated in session state with toast confirmation and progressive haptics.
-- **Bilingual EN | DE scope**: Matches the Frankfurt 2026 export (`TitelEN`/`TitelDE`, `OmschrijvingEN`/`OmschrijvingDE`); UI labels remain in English.
+- **Trilingual EN | NL | FR localization + device locale detection**: Automatically detects `en`, `nl`, or `fr` from `navigator.languages` (defaulting to `en`) and translates both UI chrome and the 214 product titles, descriptions, categories, and subcategories across the entire app.
 - **Verbatim source titles**: Truncated titles in the Excel source (e.g. `"…ANTI-GLARE CON"`) are displayed unaltered.
 
 ---

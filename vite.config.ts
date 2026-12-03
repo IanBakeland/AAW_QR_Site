@@ -10,6 +10,8 @@ export default defineConfig({
     },
   },
   build: {
+    // Dedicated `innovations-data` chunk holds 214 trilingual (EN/NL/FR) product descriptions (~690 kB raw / ~237 kB gzip).
+    chunkSizeWarningLimit: 750,
     rolldownOptions: {
       output: {
         // Split large, rarely changing data and vendor libraries into separate chunks so browsers

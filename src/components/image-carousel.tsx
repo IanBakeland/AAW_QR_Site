@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { type Lang, UI_COPY } from '@/data';
 import { tap } from '@/state/app-state';
 import { colors } from '@/theme';
 
@@ -8,6 +9,7 @@ type Props = {
   title: string;
   categoryColor: string;
   height: number;
+  lang: Lang;
 };
 
 /**
@@ -16,13 +18,19 @@ type Props = {
  * - Active slide marker widens into a short pill alongside colour change so active state never relies on colour alone (WCAG 1.4.1).
  * - Settles via native `scrollend` with a debounced `scroll` fallback, announcing slide changes politely to assistive tech.
  */
-export function ImageCarousel({ images, title, categoryColor, height }: Props) {
+export function ImageCarousel({ images, title, categoryColor, height, lang }: Props) {
+  const t = UI_COPY[lang];
+  const tRef = useRef(t);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState(0);
   const [settledAnnouncement, setSettledAnnouncement] = useState('');
   const settledIndexRef = useRef(0);
   // Tracks programmatic dot-tap scrolls so intermediate scroll events don't flicker the active dot.
   const pendingTargetRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -42,7 +50,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
       setActive(idx);
       if (idx !== settledIndexRef.current) {
         settledIndexRef.current = idx;
-        setSettledAnnouncement(`Slide ${idx + 1} of ${images.length}`);
+        setSettledAnnouncement(tRef.current.slideAnnounce(idx + 1, images.length));
       }
     };
 
@@ -92,7 +100,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
   return (
     <section
       aria-roledescription="carousel"
-      aria-label={`${title} product photography`}
+      aria-label={t.carouselAria(title)}
       className="relative w-full overflow-hidden bg-raised"
       style={{ height }}
     >
@@ -100,7 +108,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
         ref={trackRef}
         tabIndex={images.length > 1 ? 0 : undefined}
         role="group"
-        aria-label="Product images"
+        aria-label={t.productImagesAria}
         className="carousel-track no-scrollbar h-full w-full"
       >
         {images.map((uri, i) => (
@@ -108,12 +116,12 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
             key={`${uri}-${i}`}
             role="group"
             aria-roledescription="slide"
-            aria-label={`${i + 1} of ${images.length}`}
+            aria-label={t.slideOf(i + 1, images.length)}
             className="relative h-full w-full shrink-0 bg-raised"
           >
             <img
               src={uri}
-              alt={`${title} — photo ${i + 1} of ${images.length}`}
+              alt={t.photoAlt(title, i + 1, images.length)}
               fetchPriority={i === 0 ? 'high' : 'low'}
               loading={i === 0 ? undefined : 'lazy'}
               decoding="async"
@@ -130,7 +138,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
 
       {images.length > 1 ? (
         <nav
-          aria-label="Choose a photo"
+          aria-label={t.choosePhoto}
           className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1"
         >
           {images.map((uri, i) => {
@@ -139,7 +147,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
               <button
                 key={`${uri}-${i}`}
                 type="button"
-                aria-label={`Go to photo ${i + 1}`}
+                aria-label={t.goToPhoto(i + 1)}
                 aria-current={isCurrent ? 'true' : undefined}
                 onClick={() => goToSlide(i)}
                 className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center border-0 bg-transparent p-1.5"

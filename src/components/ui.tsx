@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, CSSProperties, ElementType, HTMLAttributes, ReactNode } from 'react';
 
+import { LANGS, type Lang, UI_COPY } from '@/data';
 import { colors, touch, type, type TypeVariant } from '@/theme';
 
 type AppTextProps = HTMLAttributes<HTMLElement> & {
@@ -239,6 +240,50 @@ export function Placeholder({ children }: { children: string }) {
     <AppText as="span" color={colors.accent} style={{ fontSize: 'inherit', lineHeight: 'inherit', fontWeight: 400 }}>
       [{children}]
     </AppText>
+  );
+}
+
+/** Segmented EN | NL | FR language switcher (ordered English first, then Dutch and French). */
+export function LanguageSwitch({
+  lang,
+  onChange,
+  compact,
+}: {
+  lang: Lang;
+  onChange: (next: Lang) => void;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={UI_COPY[lang].languageLabel}
+      className="flex shrink-0 border border-paper"
+    >
+      {LANGS.map((l) => {
+        const selected = lang === l;
+        return (
+          <button
+            key={l}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(l)}
+            className={`relative flex items-center justify-center border-0 select-none after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] ${
+              compact ? 'min-w-[30px] px-2 py-1' : 'min-w-[36px] px-2.5 py-1.5'
+            }`}
+            style={{ backgroundColor: selected ? colors.paper : 'transparent' }}
+          >
+            <AppText
+              variant="label"
+              color={selected ? colors.ink : colors.muted}
+              style={compact ? { fontSize: '10px', lineHeight: '12px' } : undefined}
+            >
+              {l}
+            </AppText>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

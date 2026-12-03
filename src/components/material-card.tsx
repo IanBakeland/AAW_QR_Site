@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Link } from 'react-router';
 
-import { atStand, categoryOf, type Innovation, type Lang, localizedCategory } from '@/data';
+import { atStand, categoryOf, type Innovation, type Lang, localizedCategory, UI_COPY } from '@/data';
 import { tap } from '@/state/app-state';
 import { colors } from '@/theme';
 import { AppText, Icon, IconButton, Tag } from './ui';
@@ -25,6 +25,7 @@ export const MaterialCard = memo(function MaterialCard({ item, index, lang, pinn
   const [imgLoaded, setImgLoaded] = useState(false);
   const more = atStand(item.stand).length - 1;
   const cat = categoryOf(item);
+  const t = UI_COPY[lang];
   // First 6 cards sit above the fold on mobile: keep them eager (with index 0 as LCP) and defer the rest
   // via CSS `content-visibility: auto` + native lazy loading so scrolling 214 cards stays smooth.
   const deferred = index >= 6;
@@ -57,7 +58,7 @@ export const MaterialCard = memo(function MaterialCard({ item, index, lang, pinn
         />
         <IconButton
           onDark
-          aria-label={pinned ? `Unpin ${item.title[lang]}` : `Pin ${item.title[lang]} via Scan & Pin`}
+          aria-label={pinned ? t.unpinCardAria(item.title[lang]) : t.pinCardAria(item.title[lang])}
           aria-pressed={pinned}
           onClick={() => onPin(item.id)}
           className="absolute top-0 right-0 z-10"
@@ -76,7 +77,7 @@ export const MaterialCard = memo(function MaterialCard({ item, index, lang, pinn
           <Link
             to={`/materials/${encodeURIComponent(item.id)}`}
             onClick={() => tap()}
-            aria-label={`${item.title[lang]}, ${item.exhibitor}, stand ${item.stand}`}
+            aria-label={`${item.title[lang]}, ${item.exhibitor}, ${t.standTag(item.stand)}`}
             className="no-underline after:absolute after:inset-0 after:z-0 after:content-['']"
           >
             <AppText variant="cardTitle" lines={3} className="group-hover:underline">
@@ -90,13 +91,13 @@ export const MaterialCard = memo(function MaterialCard({ item, index, lang, pinn
         </AppText>
 
         <div className="mt-2.5 flex flex-wrap gap-1.5">
-          <Tag label={`Stand ${item.stand}`} strong />
+          <Tag label={t.standTag(item.stand)} strong />
           <Tag label={item.subcategory[lang]} maxWidth={140} />
         </div>
 
         <AppText variant="small" color={colors.faint} lines={1} className="mt-2" style={{ fontSize: '11px' }}>
           {localizedCategory(item.category.en, lang)}
-          {more > 0 ? `  ·  +${more} more at this stand` : ''}
+          {more > 0 ? `  ·  ${t.moreAtStandInline(more)}` : ''}
         </AppText>
       </div>
     </article>
