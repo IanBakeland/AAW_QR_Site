@@ -146,16 +146,15 @@ export type StandRouteInfo = {
   zone: string;
   meters: number;
   minutes: number;
-  legs: Point2D[][];
+  path: Point2D[];
 };
 
 // Cache computed routes by stand number so StandFinderPage and IsoMap reuse the same geometry.
 const routeCache = new Map<number, StandRouteInfo>();
 
 /**
- * Builds an illustrative 3-leg orthogonal walking route from the transit hall ("YOU") to a stand.
- * Splitting the path into 3 aisle-following legs lets the Stand Finder highlight progress step by step
- * instead of drawing an unrealistic straight line through booth islands.
+ * Builds an illustrative orthogonal walking route from the transit hall ("YOU") to a stand,
+ * following walkable hall aisles rather than cutting straight through booth islands.
  */
 export function standRouteInfo(stand: number): StandRouteInfo {
   const cached = routeCache.get(stand);
@@ -165,7 +164,7 @@ export function standRouteInfo(stand: number): StandRouteInfo {
   const b = BOOTHS[targetIndex];
   const cx = b.x + b.w / 2;
   const cy = b.y + b.d / 2;
-  let legs: Point2D[][];
+  let path: Point2D[];
   let aisleLabel = 'central aisle';
 
   if (b.hall === 1) {
@@ -173,99 +172,42 @@ export function standRouteInfo(stand: number): StandRouteInfo {
     if (b.aisle === 'central' && b.x > 13.5) {
       const front = cy < 8.5 ? b.y + b.d + 0.25 : b.y - 0.25;
       aisleLabel = 'central bridge aisle';
-      legs = [
-        [YOU, [19.0, 8.5]],
-        [
-          [19.0, 8.5],
-          [cx, 8.5],
-        ],
-        [
-          [cx, 8.5],
-          [cx, front],
-        ],
-      ];
+      path = [YOU, [19.0, 8.5], [cx, 8.5], [cx, front]];
     } else if (b.aisle === 'central') {
       aisleLabel = 'north aisle';
-      legs = [
-        [YOU, entry],
-        [entry, [13.45, 4.5], [9.7, 4.5]],
-        [
-          [9.7, 4.5],
-          [9.7, cy],
-          [b.x - 0.25, cy],
-        ],
-      ];
+      path = [YOU, entry, [13.45, 4.5], [9.7, 4.5], [9.7, cy], [b.x - 0.25, cy]];
     } else {
       const ay = b.aisle === 'north' ? 4.5 : 12.5;
       aisleLabel = b.aisle === 'north' ? 'north aisle' : 'south aisle';
       if (b.zone === 'west lounge wing') {
-        legs = [
-          [YOU, entry],
-          [entry, [13.45, ay], [3.5, ay]],
-          [
-            [3.5, ay],
-            [3.5, cy],
-            [b.x + b.w + 0.25, cy],
-          ],
-        ];
+        path = [YOU, entry, [13.45, ay], [3.5, ay], [3.5, cy], [b.x + b.w + 0.25, cy]];
       } else {
         const front = cy < ay ? b.y + b.d + 0.25 : b.y - 0.25;
-        legs = [
-          [YOU, entry],
-          [entry, [13.45, ay], [cx, ay]],
-          [
-            [cx, ay],
-            [cx, front],
-          ],
-        ];
+        path = [YOU, entry, [13.45, ay], [cx, ay], [cx, front]];
       }
     }
   } else {
     const entry: Point2D = [27.1, 8.5];
     if (b.aisle === 'west') {
       aisleLabel = 'west promenade';
-      legs = [
-        [YOU, entry],
-        [entry, [27.1, cy]],
-        [
-          [27.1, cy],
-          [b.x - 0.25, cy],
-        ],
-      ];
+      path = [YOU, entry, [27.1, cy], [b.x - 0.25, cy]];
     } else if (b.aisle === 'east') {
       const ay = cy < 8.5 ? 3.8 : 13.2;
       aisleLabel = cy < 8.5 ? 'north aisle' : 'south aisle';
-      legs = [
-        [YOU, entry],
-        [entry, [27.1, ay], [38.3, ay]],
-        [
-          [38.3, ay],
-          [38.3, cy],
-          [b.x + b.w + 0.25, cy],
-        ],
-      ];
+      path = [YOU, entry, [27.1, ay], [38.3, ay], [38.3, cy], [b.x + b.w + 0.25, cy]];
     } else {
       const ay = b.aisle === 'north' ? 3.8 : 13.2;
       aisleLabel = b.aisle === 'north' ? 'north aisle' : 'south aisle';
       const front = cy < ay ? b.y + b.d + 0.25 : b.y - 0.25;
-      legs = [
-        [YOU, entry],
-        [entry, [27.1, ay], [cx, ay]],
-        [
-          [cx, ay],
-          [cx, front],
-        ],
-      ];
+      path = [YOU, entry, [27.1, ay], [cx, ay], [cx, front]];
     }
   }
 
   // Sum Euclidean length across all route segments, then convert plan units (1 unit ≈ 3.2 m)
   // into a rounded 5 m estimate and ~65 m/min exhibition walking pace, with sensible minimums.
   let units = 0;
-  for (const leg of legs) {
-    for (let i = 1; i < leg.length; i++) {
-      units += Math.hypot(leg[i][0] - leg[i - 1][0], leg[i][1] - leg[i - 1][1]);
-    }
+  for (let i = 1; i < path.length; i++) {
+    units += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
   }
   const meters = Math.max(25, Math.round((units * 3.2) / 5) * 5);
   const minutes = Math.max(1, Math.round(meters / 65));
@@ -278,7 +220,7 @@ export function standRouteInfo(stand: number): StandRouteInfo {
     zone: b.zone,
     meters,
     minutes,
-    legs,
+    path,
   };
   routeCache.set(stand, info);
   return info;

@@ -29,14 +29,12 @@ type Props = {
   mode: '3d' | '2d';
   width: number;
   height: number;
-  /** Number of route legs to highlight (0–3). */
-  progress: number;
   /** Precomputed route info from standRouteInfo(stand) to avoid redundant calculation. */
   routeInfo?: StandRouteInfo;
 };
 
 /** Isometric (3D) and top-down (2D) SVG renderer for the illustrative A@W two-hall venue plan. */
-export const IsoMap = memo(function IsoMap({ stand, mode, width, height, progress, routeInfo }: Props) {
+export const IsoMap = memo(function IsoMap({ stand, mode, width, height, routeInfo }: Props) {
   const iso = mode === '3d';
   // Isometric 30° projection: maps floor (x, y) onto diamond axes and lifts height `z` straight up.
   const p = (x: number, y: number, z = 0): Point2D =>
@@ -45,15 +43,13 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, progres
   const floor = (b: Box) => pts([p(b.x, b.y), p(b.x + b.w, b.y), p(b.x + b.w, b.y + b.d), p(b.x, b.y + b.d)]);
 
   const info = routeInfo ?? standRouteInfo(stand);
-  const { targetIndex, legs } = info;
-  const route = legs.flat();
-  const done = legs.slice(0, progress).flat();
+  const { targetIndex, path } = info;
   const tgt = BOOTHS[targetIndex];
   const [tx, ty] = p(tgt.x + tgt.w / 2, tgt.y + tgt.d / 2, iso ? STAND_H : 0);
   const [yx, yy] = p(...YOU);
 
   // Frame the active route (You are here → Stand) with breathing room for labels and right-side controls
-  const focus: Point2D[] = [...route.map((q) => p(...q)), [tx, ty - 34], [yx, yy - 30], [yx, yy + 24]];
+  const focus: Point2D[] = [...path.map((q) => p(...q)), [tx, ty - 34], [yx, yy - 30], [yx, yy + 24]];
   const xs = focus.map((c) => c[0]);
   const ys = focus.map((c) => c[1]);
   const minX = Math.min(...xs) - 70;
@@ -175,23 +171,14 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, progres
       {hallLabel(22.5, 18.4, 'IN · TRANSIT')}
       {hallLabel(30.5, 17.6, 'HALL [2]')}
 
-      {/* Route dashed line & active progress */}
+      {/* Walking route dashed line */}
       <polyline
-        points={pts(route.map((q) => p(...q)))}
+        points={pts(path.map((q) => p(...q)))}
         fill="none"
-        stroke={colors.faint}
-        strokeWidth={2}
-        strokeDasharray="5 4"
+        stroke={colors.text}
+        strokeWidth={2.5}
+        strokeDasharray="6 4"
       />
-      {progress > 0 ? (
-        <polyline
-          points={pts(done.map((q) => p(...q)))}
-          fill="none"
-          stroke={colors.text}
-          strokeWidth={2.8}
-          strokeDasharray="6 4"
-        />
-      ) : null}
 
       {/* Extruded 3D / 2D booth blocks in pre-sorted painter's order */}
       {SORTED_BOOTHS.map(({ booth: b, index }) => {

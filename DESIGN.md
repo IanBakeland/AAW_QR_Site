@@ -51,7 +51,7 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 Use `accent` **exclusively** for:
 - Edition city (`FRANKFURT`) on Home and Material List
 - Target stand block on the 3D/2D venue map
-- Pinned state (filled pin icon, `"Pinned via Scan & Pin"` button) and arrived state (`"I'm at the stand"`)
+- Pinned state (filled pin icon, `"Pinned via Scan & Pin"` button)
 - `<Placeholder>` `[bracketed]` non-source values
 - Brand `>>>` chevrons on the wayfinding link
 - Active subcategory underline, `"Read more"` toggle, and `:active` press state on Home tags

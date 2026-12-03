@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Drawer } from 'vaul';
 
 import { IsoMap } from '@/components/iso-map';
-import { AppText, Button, ExampleBadge, Icon, IconButton, Placeholder } from '@/components/ui';
+import { AppText, ExampleBadge, Icon, IconButton, Placeholder } from '@/components/ui';
 import { atStand, byId } from '@/data';
 import { standRouteInfo } from '@/data/venue';
 import { navigateBack, tap } from '@/state/app-state';
@@ -13,8 +13,8 @@ import { colors, space } from '@/theme';
 
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.6;
-const COLLAPSED_SNAP = '196px';
-const EXPANDED_SNAP = '388px';
+const COLLAPSED_SNAP = '116px';
+const EXPANDED_SNAP = '304px';
 
 export function StandFinderPage() {
   const { stand: standParam } = useParams<{ stand: string }>();
@@ -27,7 +27,6 @@ export function StandFinderPage() {
   const exhibitor = (from && byId(from)?.exhibitor) || atStand(stand)[0]?.exhibitor || '';
 
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
-  const [step, setStep] = useState(0); // 0 = not started, 1–3 = active leg
   const [snap, setSnap] = useState<number | string | null>(EXPANDED_SNAP);
 
   const pageRef = useRef<HTMLElement | null>(null);
@@ -120,15 +119,6 @@ export function StandFinderPage() {
 
   const goBack = () => navigateBack(navigate, '/materials');
 
-  const advance = () => {
-    tap(step === 3 ? 'success' : 'select');
-    if (step === 3) {
-      goBack();
-      return;
-    }
-    setStep((s) => s + 1);
-  };
-
   const toggleSheet = () => {
     tap();
     setSnap((prev) => (prev === EXPANDED_SNAP ? COLLAPSED_SNAP : EXPANDED_SNAP));
@@ -200,7 +190,6 @@ export function StandFinderPage() {
               mode={mode}
               width={mapSize.width}
               height={mapSize.height}
-              progress={step}
               routeInfo={info}
             />
           </motion.div>
@@ -281,7 +270,7 @@ export function StandFinderPage() {
         >
           <Drawer.Portal container={portalContainer}>
             {/* Vaul computes pixel snap offsets from the full container height, so Content must stay `h-full`
-                while this inner wrapper matches the active snap height to keep the CTA pinned at the bottom. */}
+                while this inner wrapper matches the active snap height. */}
             <Drawer.Content
               aria-label={`Route to stand ${stand}`}
               className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col border-t border-line bg-surface px-7 pt-2 focus:outline-none"
@@ -323,46 +312,24 @@ export function StandFinderPage() {
                   }`}
                   aria-hidden={!isExpanded}
                 >
-                  {steps.map((s, i) => {
-                    const active = step === i + 1 || (step === 0 && i === 0);
-                    const done = step > i + 1;
-                    return (
-                      <div
-                        key={i}
-                        className={`flex items-center gap-3 ${!active && !done && step > 0 ? 'opacity-50' : ''}`}
-                      >
-                        <div
-                          className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-paper"
-                          style={{ backgroundColor: active || done ? colors.paper : 'transparent' }}
-                        >
-                          {done ? (
-                            <Icon name="check" size={14} color={colors.ink} strokeWidth={2.6} />
-                          ) : (
-                            <AppText variant="label" color={active ? colors.ink : colors.text}>
-                              {i + 1}
-                            </AppText>
-                          )}
-                        </div>
-                        <AppText
-                          as="p"
-                          variant="body"
-                          color={colors.textSoft}
-                          className="flex-1"
-                          style={{ fontSize: '14px', lineHeight: '19px' }}
-                        >
-                          {s}
+                  {steps.map((s, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-paper">
+                        <AppText variant="label" color={colors.text}>
+                          {i + 1}
                         </AppText>
                       </div>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-auto pt-3">
-                  <Button
-                    label={step === 0 ? 'Show me the way' : step < 3 ? 'Next step' : "I'm at the stand"}
-                    variant={step === 3 ? 'accent' : 'primary'}
-                    onClick={advance}
-                  />
+                      <AppText
+                        as="p"
+                        variant="body"
+                        color={colors.textSoft}
+                        className="flex-1"
+                        style={{ fontSize: '14px', lineHeight: '19px' }}
+                      >
+                        {s}
+                      </AppText>
+                    </div>
+                  ))}
                 </div>
               </div>
             </Drawer.Content>
