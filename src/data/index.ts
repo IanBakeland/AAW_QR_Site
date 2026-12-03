@@ -126,12 +126,5 @@ export function search(items: Innovation[], query: string, lang: Lang) {
   return items.filter((i) => haystacks.get(i.id)?.includes(q));
 }
 
-/**
- * Extracts `{ city, year }` from the Scan & Pin URL slug (e.g. "architect-work-frankfurt-2026")
- * because the Excel export has no dedicated City or Year column.
- */
-export const edition = (() => {
-  const slug = /event_slug=([^&]+)/.exec(innovations[0]?.pinUrl ?? '')?.[1] ?? '';
-  const m = /architect-work-(.+)-(\d{4})$/.exec(slug);
-  return { city: m?.[1].replace(/-/g, ' ') ?? '', year: m?.[2] ?? '' };
-})();
+/** Configured prototype edition displayed across Home and Material List headers. */
+export const edition = { city: 'Kortrijk', year: '2027' } as const;

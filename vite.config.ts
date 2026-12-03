@@ -38,9 +38,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.png', 'icons/apple-touch-icon.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Architect@Work — Frankfurt 2026',
+        name: 'Architect@Work — Kortrijk 2027',
         short_name: 'Architect@Work',
-        description: 'Explore curated product innovations and stand routes at Architect@Work Frankfurt 2026.',
+        description: 'Explore curated product innovations and stand routes at Architect@Work Kortrijk 2027.',
         theme_color: '#0A0A0C',
         background_color: '#0A0A0C',
         display: 'standalone',

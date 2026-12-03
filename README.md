@@ -1,6 +1,6 @@
 # Architect@Work — Mobile Web & QR Visitor App
 
-A fast, offline-capable **mobile web application (PWA)** for the **Architect@Work Frankfurt 2026** exhibition. Visitors scan a QR code in the venue—or save the app to their phone's Home Screen—to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands.
+A fast, offline-capable **mobile web application (PWA)** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue—or save the app to their phone's Home Screen—to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands.
 
 | | |
 |---|---|

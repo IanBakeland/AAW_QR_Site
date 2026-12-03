@@ -49,7 +49,7 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 ### Strict rules for `accent` (`#0072B6`)
 
 Use `accent` **exclusively** for:
-- Edition city (`FRANKFURT`) on Home and Material List
+- Edition city (`KORTRIJK`) on Home and Material List
 - Target stand block on the 3D/2D venue map
 - Pinned state (filled pin icon, `"Pinned via Scan & Pin"` button)
 - `<Placeholder>` `[bracketed]` non-source values
