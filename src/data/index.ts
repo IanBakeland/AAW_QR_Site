@@ -37,7 +37,8 @@ export const categories = [
 export type Category = (typeof categories)[number];
 export type SubcategoryCount = { name: string; count: number };
 
-// Pre-indexed lookup tables built once at module load for O(1) runtime access
+// Pre-indexed lookup tables and lowercase search strings built once at module load.
+// This keeps card lookups O(1) and avoids allocating/lowercasing strings on every search keystroke.
 const categoryByKey = new Map<string, Category>(categories.map((c) => [c.key, c]));
 const innovationById = new Map<string, Innovation>();
 const innovationsByStand = new Map<number, Innovation[]>();
@@ -67,6 +68,7 @@ for (const item of innovations) {
   }
 }
 
+// Shared empty fallbacks keep referential equality so React memos/effects don't re-run on misses.
 const EMPTY_INNOVATIONS: Innovation[] = [];
 const EMPTY_SUBCATEGORIES: SubcategoryCount[] = [];
 
@@ -110,7 +112,10 @@ export function search(items: Innovation[], query: string, lang: Lang) {
   return items.filter((i) => haystacks.get(i.id)?.includes(q));
 }
 
-/** "architect-work-frankfurt-2026" → { city: 'Frankfurt', year: '2026' }, read from the Scan & Pin links. */
+/**
+ * Extracts `{ city, year }` from the Scan & Pin URL slug (e.g. "architect-work-frankfurt-2026")
+ * because the Excel export has no dedicated City or Year column.
+ */
 export const edition = (() => {
   const slug = /event_slug=([^&]+)/.exec(innovations[0]?.pinUrl ?? '')?.[1] ?? '';
   const m = /architect-work-(.+)-(\d{4})$/.exec(slug);

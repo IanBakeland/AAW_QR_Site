@@ -55,6 +55,9 @@ function placeTags(width: number, height: number, lang: Lang, compact: boolean):
     return { sub, label, left, top, w: estW };
   });
 
+  // Iterative 4-pass collision solver: Figma positions assume a fixed 402×874 English screen,
+  // so shorter phones (iPhone SE) or longer German labels can cause tags to overlap.
+  // Each pass tries horizontal separation first to keep the staggered silhouette, then nudges vertically.
   for (let pass = 0; pass < 4; pass++) {
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
@@ -96,6 +99,8 @@ export function HomePage() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 });
 
+  // Measure the actual flex stage rather than window.innerHeight so particles and tag coordinates
+  // stay aligned regardless of mobile browser toolbars, safe-area insets, or header/footer wrapping.
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;

@@ -21,6 +21,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
   const [active, setActive] = useState(0);
   const [settledAnnouncement, setSettledAnnouncement] = useState('');
   const settledIndexRef = useRef(0);
+  // Tracks programmatic dot-tap scrolls so intermediate scroll events don't flicker the active dot.
   const pendingTargetRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export function ImageCarousel({ images, title, categoryColor, height }: Props) {
           setActive((prev) => (prev === idx ? prev : idx));
         });
       }
+      // Fallback for browsers without native `scrollend` (e.g. older Safari) so settlement still fires.
       if (!('onscrollend' in window)) {
         clearTimeout(settleTimer);
         settleTimer = setTimeout(onSettled, 140);

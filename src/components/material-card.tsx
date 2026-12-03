@@ -25,6 +25,8 @@ export const MaterialCard = memo(function MaterialCard({ item, index, lang, pinn
   const [imgLoaded, setImgLoaded] = useState(false);
   const more = atStand(item.stand).length - 1;
   const cat = categoryOf(item);
+  // First 6 cards sit above the fold on mobile: keep them eager (with index 0 as LCP) and defer the rest
+  // via CSS `content-visibility: auto` + native lazy loading so scrolling 214 cards stays smooth.
   const deferred = index >= 6;
   const isLcp = index === 0;
 

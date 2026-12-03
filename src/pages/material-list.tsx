@@ -39,6 +39,8 @@ export function MaterialListPage() {
     return search(filtered, query, lang);
   }, [cat, sub, query, lang]);
 
+  // Sync the currently filtered IDs to session state so Previous / Next on the detail page
+  // walks through this selection instead of jumping across all 214 innovations.
   useEffect(() => {
     setResults(data.map((i) => i.id));
   }, [data, setResults]);
@@ -129,6 +131,8 @@ export function MaterialListPage() {
               dot={c.color}
               selected={cat === c.key}
               onClick={() => pickCat(c.key)}
+              // Scroll the deep-linked category chip into view once on mount (e.g. arriving from Home
+              // via /materials?sub=...) without fighting the user's manual scrolling afterwards.
               buttonRef={(el) => {
                 if (el && !scrolledRef.current.cat && c.key === initialCat && catRowRef.current) {
                   scrolledRef.current.cat = true;

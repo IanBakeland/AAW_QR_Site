@@ -27,6 +27,7 @@ REQUIRED_COLUMNS = (
 
 
 def clean(value) -> str:
+    """Collapse stray newlines, tabs, and double spaces from Excel cells into single-spaced text."""
     return " ".join(str(value).split()) if value is not None else ""
 
 
@@ -60,6 +61,7 @@ def main() -> None:
                 dupes += 1
                 continue
             seen.add(key)
+            # Excel numeric cells can arrive as floats like "42.0", so convert via float() before int().
             stand = int(float(c["Standnummer"]))
             out.append({
                 "id": f"{stand}-{len(out) + 1}",  # stable while the export order is stable

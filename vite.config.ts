@@ -12,6 +12,8 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        // Split large, rarely changing data and vendor libraries into separate chunks so browsers
+        // can cache them independently from app code updates and parse the initial screen faster.
         manualChunks(id) {
           if (id.includes('innovations.json')) return 'innovations-data';
           if (id.includes('node_modules/motion')) return 'motion';
@@ -67,6 +69,8 @@ export default defineConfig({
                 maxEntries: 300,
                 maxAgeSeconds: 60 * 60 * 24 * 14, // 14 days
               },
+              // Include status 0 because cross-origin exhibitor images without CORS headers return
+              // opaque responses; without 0, Workbox would skip caching them for offline use.
               cacheableResponse: {
                 statuses: [0, 200],
               },

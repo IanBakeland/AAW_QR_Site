@@ -33,6 +33,9 @@ export const tap = (kind: 'select' | 'success' = 'select') => {
 /**
  * Navigates back within the React Router session if in-app history exists;
  * otherwise replaces to `fallback` so QR-code deep links never exit the app.
+ *
+ * Why `history.state.idx` instead of `window.history.length`: a visitor scanning a QR code
+ * may land in a tab that already has earlier browser history, where `length > 1` is misleading.
  */
 export function navigateBack(navigate: NavigateFunction, fallback: string) {
   const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -50,13 +53,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Each toast gets a fresh timestamp id so rapid consecutive toasts re-trigger the entrance animation.
   const toast = useCallback((text: string) => {
     clearTimeout(timer.current);
     setToastItem({ id: Date.now(), text });
     timer.current = setTimeout(() => setToastItem(null), 1800);
   }, []);
 
-  // Reference-stable via pinnedRef so toggling one pin only re-renders the affected MaterialCard
+  // Read/write through pinnedRef so togglePin keeps a stable function reference across renders.
+  // That way, memoized MaterialCard rows do not all re-render when a single item is pinned.
   const togglePin = useCallback(
     (id: string) => {
       const wasPinned = pinnedRef.current.has(id);

@@ -50,6 +50,8 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   }, []);
 
   const heroH = Math.round(viewWidth * 0.8);
+  // Drive the sticky header's opacity directly from scrollY via MotionValue so scrolling stays 60–120 fps
+  // without triggering React re-renders. Fades in over the last 70 px before the hero clears the top bar.
   const { scrollY } = useScroll({ container: scrollRef });
   const barOpacity = useTransform(scrollY, [Math.max(0, heroH - 140), Math.max(1, heroH - 70)], [0, 1]);
 
@@ -62,6 +64,8 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   const next = pos >= 0 && pos < order.length - 1 ? order[pos + 1] : undefined;
   const desc = item.description[lang];
 
+  // Use `replace: true` so stepping through Previous / Next does not stack dozens of history entries;
+  // tapping Back always returns straight to the list.
   const go = (to?: string) => {
     if (!to) return;
     tap();

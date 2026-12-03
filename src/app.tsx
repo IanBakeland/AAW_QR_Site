@@ -7,6 +7,8 @@ import { MaterialDetailPage } from '@/pages/material-detail';
 import { MaterialListPage } from '@/pages/material-list';
 import { AppStateProvider } from '@/state/app-state';
 
+// Lazy-load Stand Finder so its map, gesture, and drawer dependencies stay out of the initial QR-scan bundle.
+// React.lazy expects a default export, so we adapt the named StandFinderPage export here.
 const loadStandFinder = () => import('@/pages/stand-finder').then((m) => ({ default: m.StandFinderPage }));
 const StandFinderPage = lazy(loadStandFinder);
 
@@ -86,6 +88,8 @@ function AnimatedRoutes() {
     kind: 'none',
   }));
 
+  // Derive the transition direction during render (React's "adjusting state when a prop changes" pattern)
+  // rather than in useEffect (which would animate one frame too late) or a ref (disallowed during render in React 19).
   let activeKind = navState.kind;
   if (location.pathname !== navState.path) {
     const nextDepth = routeDepth(location.pathname);
@@ -98,6 +102,8 @@ function AnimatedRoutes() {
   const routeKey = location.pathname;
 
   return (
+    // mode="popLayout" lets the incoming and outgoing screens overlap like a native mobile stack
+    // instead of waiting for the old screen to finish exiting before mounting the new one.
     <AnimatePresence mode="popLayout" initial={false}>
       <motion.div
         key={routeKey}
@@ -111,6 +117,7 @@ function AnimatedRoutes() {
         }
         className="absolute inset-0 h-full w-full bg-bg will-change-transform"
       >
+        {/* Pass the frozen location so the exiting screen keeps showing the old route while sliding out. */}
         <Routes location={location}>
           <Route path="/" element={<HomePage />} />
           <Route path="/materials" element={<MaterialListPage />} />
@@ -131,7 +138,8 @@ function AnimatedRoutes() {
 }
 
 export function App() {
-  // Prefetch the Stand Finder chunk (map + gesture + drawer) during browser idle time
+  // Warm the lazy Stand Finder chunk once the initial screen is idle so opening a map feels instant.
+  // Falls back to setTimeout on browsers without requestIdleCallback (e.g. older iOS Safari).
   useEffect(() => {
     const idle =
       typeof window.requestIdleCallback === 'function'

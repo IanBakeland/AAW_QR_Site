@@ -14,6 +14,8 @@ import { categoryOf, innovations } from '@/data';
  * Web optimization: particles are pre-bucketed by layer AND rgba colour at module load,
  * reducing 1,424 individual DOM/SVG nodes to ~215 batched canvas path fills per frame at 60–120 fps.
  */
+// Organic cloud silhouette traced from the Figma 402×874 home frame (offset to match artboard origin).
+// Particles are rejection-sampled inside this polygon so they form the wall-installation shape.
 const SHAPE: [number, number][] = [
   [81.2, 600.2],
   [174.7, 688.2],
@@ -45,6 +47,7 @@ const DRIFT_AMPLITUDE: [number, number][] = [
 ];
 const TAU = Math.PI * 2;
 
+// Seeded Mulberry32 PRNG instead of Math.random() so the cloud composition stays identical across reloads.
 function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -54,6 +57,7 @@ function rng(seed: number) {
   };
 }
 
+// Ray-casting point-in-polygon test used during rejection sampling to keep particles inside SHAPE.
 function inside(x: number, y: number) {
   let hit = false;
   for (let i = 0, j = SHAPE.length - 1; i < SHAPE.length; j = i++) {
@@ -64,6 +68,7 @@ function inside(x: number, y: number) {
   return hit;
 }
 
+// Lightens (f > 0) or darkens (f < 0) a hex group colour so each innovation has its own subtle shade.
 function shadeRgb(hex: string, f: number): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) =>
@@ -74,9 +79,13 @@ function shadeRgb(hex: string, f: number): [number, number, number] {
 
 type ParticleDot = { x: number; y: number; r: number; fill: string };
 
-/** Pre-bucketed into 3 depth layers with pre-formatted rgba fill strings for zero-allocation frames. */
+/**
+ * Pre-bucketed into 3 depth layers at module load with pre-formatted `rgba(...)` strings.
+ * Doing this once avoids allocating ~1,400 strings per animation frame and prevents GC stutter.
+ */
 const PARTICLE_LAYERS: ParticleDot[][] = (() => {
   const rand = rng(214);
+  // Cheap bell-curve approximation (Irwin-Hall) so cloud edges scatter softly instead of clipping sharply.
   const gauss = () => (rand() + rand() + rand() - 1.5) * 1.4;
   const layers: ParticleDot[][] = Array.from({ length: LAYERS }, () => []);
 
@@ -129,6 +138,7 @@ export const ParticleField = memo(function ParticleField({ width, height, frameT
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Scale backing buffer by devicePixelRatio for sharp Retina circles, capped at 3 to limit GPU memory.
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
@@ -175,6 +185,7 @@ export const ParticleField = memo(function ParticleField({ width, height, frameT
       rafId = requestAnimationFrame(renderFrame);
     }
 
+    // Pause the animation loop when the tab is hidden to save mobile battery at the exhibition.
     const onVisibility = () => {
       cancelAnimationFrame(rafId);
       if (!document.hidden && !reducedMotion) {

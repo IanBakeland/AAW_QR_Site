@@ -132,7 +132,11 @@ export function IconButton({
   );
 }
 
-/** Filter chip (interactive). Selected = white card, the A@W "card" motif. */
+/**
+ * Filter chip (interactive). Selected = white card, the A@W "card" motif.
+ * Uses an invisible `after:-inset-y-1.5` hit-area expansion so the visual height stays 34 px
+ * while the touch target stays close to the 44 px mobile accessibility minimum.
+ */
 export function Chip({
   label,
   count,

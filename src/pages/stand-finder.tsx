@@ -36,11 +36,15 @@ export function StandFinderPage() {
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
   const [compact, setCompact] = useState(false);
 
+  // MotionValues drive GPU pan/zoom without React re-renders, while transformRef keeps the latest
+  // synchronous numbers for drag deltas, wheel increments, and pinch start offsets.
   const panX = useMotionValue(0);
   const panY = useMotionValue(0);
   const zoom = useMotionValue(1);
   const transformRef = useRef({ x: 0, y: 0, z: 1 });
 
+  // Portal Vaul's drawer into `<main>` once mounted so it stays clipped inside `.app-shell` (430 px)
+  // on desktop screens instead of spanning the full browser viewport.
   useEffect(() => {
     setPortalContainer(pageRef.current);
   }, []);
@@ -171,13 +175,14 @@ export function StandFinderPage() {
         </div>
       </header>
 
-      {/* Interactive map viewport; padded at bottom by collapsed sheet height so the route frames cleanly */}
+      {/* Interactive map viewport; bottom margin reserves the collapsed sheet height so the route stays centered above it */}
       <div
         ref={mapStageRef}
         className="relative min-h-0 flex-1 overflow-hidden cursor-grab active:cursor-grabbing"
         style={{ touchAction: 'none', marginBottom: COLLAPSED_SNAP }}
       >
         {mapSize.width > 0 && mapSize.height > 0 ? (
+          // Center the 3× overscan IsoMap canvas (shifted by -width, -height) so GPU pan/zoom never exposes blank edges
           <motion.div
             className="pointer-events-none absolute origin-center will-change-transform"
             style={{
@@ -201,6 +206,7 @@ export function StandFinderPage() {
           </motion.div>
         ) : null}
 
+        {/* Stop pointerDown from bubbling to mapStageRef so tapping map controls never starts a drag */}
         <div
           className={`absolute right-4 z-10 flex flex-col ${compact ? 'top-2 gap-1' : 'top-3 gap-2'}`}
           onPointerDown={(e) => e.stopPropagation()}
@@ -274,6 +280,8 @@ export function StandFinderPage() {
           setActiveSnapPoint={setSnap}
         >
           <Drawer.Portal container={portalContainer}>
+            {/* Vaul computes pixel snap offsets from the full container height, so Content must stay `h-full`
+                while this inner wrapper matches the active snap height to keep the CTA pinned at the bottom. */}
             <Drawer.Content
               aria-label={`Route to stand ${stand}`}
               className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col border-t border-line bg-surface px-7 pt-2 focus:outline-none"
