@@ -6,7 +6,7 @@ Central instruction guide for AI coding agents and human contributors working on
 
 ## 1. Project overview
 
-`AAW_QR_Site` is the **mobile-first Progressive Web App (PWA)** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition (or add the site to their phone's Home Screen) to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), save favourites via simulated Scan & Pin, and navigate to exhibitor stands.
+`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), save favourites via simulated Scan & Pin, and navigate to exhibitor stands.
 
 ### Non-negotiable rules (in priority order)
 
@@ -29,7 +29,6 @@ Central instruction guide for AI coding agents and human contributors working on
 | Map Gestures | `@use-gesture/react` | 1-finger drag, 2-finger pinch-to-zoom, and desktop wheel zoom |
 | Bottom Sheet | `vaul` | Non-modal 2-snap-point route drawer mounted inside `.app-shell` |
 | Particle Cloud | HTML5 `<canvas>` | Retina DPR-scaled 3-layer sine drift, zero DOM overhead |
-| Offline / PWA | `vite-plugin-pwa` (Workbox) | Standalone manifest + precaching + `CacheFirst` exhibitor image cache |
 | Data Pipeline | Python 3 + `openpyxl` | `scripts/import-excel.py` compiles `.xlsx` → `src/data/innovations.json` |
 
 ---
@@ -40,7 +39,7 @@ Central instruction guide for AI coding agents and human contributors working on
 npm install          # Install dependencies
 npm run dev          # Start local Vite dev server
 npm run check        # Run tsc --noEmit && eslint . (MUST pass with 0 errors before committing)
-npm run build        # Typecheck + build production bundle + generate PWA service worker in dist/
+npm run build        # Typecheck + build production bundle in dist/
 npm run preview      # Serve production dist/ locally
 npm run import-data  # Regenerate src/data/innovations.json from data/source/innovations.xlsx
 ```
@@ -54,14 +53,14 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
 ├── AGENTS.md                     # Central rules for AI agents & contributors (you are here)
 ├── DESIGN.md                     # Brand tokens, visual rules, responsive & a11y guidelines
 ├── README.md                     # Main project documentation
-├── index.html                    # Mobile viewport, Apple PWA meta tags, dark theme-color
-├── vite.config.ts                # Tailwind v4, VitePWA manifest/Workbox, Rolldown chunking
+├── index.html                    # Mobile viewport, meta tags, dark theme-color
+├── vite.config.ts                # Tailwind v4, Rolldown chunking
 ├── tsconfig.json                 # Strict TypeScript + @/* alias
 ├── eslint.config.js              # Flat ESLint + typescript-eslint + react-hooks v7
 ├── public/
 │   ├── _redirects                # Static host SPA fallback (/* /index.html 200)
 │   ├── favicon.png               # Browser tab icon
-│   └── icons/                    # 192px & 512px PWA home-screen icons
+│   └── icons/                    # Apple touch icon
 ├── data/source/
 │   ├── innovations.xlsx          # Single source of truth for exhibition content (committed)
 │   └── brandbook-2024.pdf        # Client brand guidelines (local only, git-ignored)
@@ -139,7 +138,7 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
 Before considering any task complete:
 
 1. `npm run check` passes with **0 TypeScript errors and 0 ESLint errors/warnings**.
-2. `npm run build` succeeds cleanly with no bundle size warnings and generates `dist/sw.js`.
+2. `npm run build` succeeds cleanly with no bundle size warnings.
 3. All new colours, typography sizes, and spacing reference `src/theme.ts` / `@theme` tokens.
 4. Any illustrative/non-source UI uses `<ExampleBadge>` or `<Placeholder>`.
 5. Commits are small, atomic, and follow Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`).

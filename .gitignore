@@ -1,9 +1,8 @@
 # Dependencies
 node_modules/
 
-# Build & PWA output
+# Build output
 dist/
-dev-dist/
 
 # Caches & logs
 .vite/

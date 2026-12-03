@@ -1,6 +1,6 @@
 # Architect@Work — Mobile Web & QR Visitor App
 
-A fast, offline-capable **mobile web application (PWA)** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue—or save the app to their phone's Home Screen—to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands.
+A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands.
 
 | | |
 |---|---|
@@ -40,10 +40,9 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 | **Touch Gestures** | `@use-gesture/react` | Adds smooth 1-finger drag, real 2-finger pinch-to-zoom on touchscreens, and trackpad wheel zoom on the venue map. |
 | **Bottom Sheet** | `vaul` | Provides a tactile, non-modal draggable bottom drawer with collapsed (`196px`) and expanded (`388px`) snap points. |
 | **Graphics** | HTML5 `<canvas>` + inline `<svg>` | `<canvas>` renders 1,424 drifting particles without DOM overhead; `<svg>` keeps icons and the 3D/2D venue map razor-sharp at any zoom. |
-| **Offline / PWA** | `vite-plugin-pwa` (Workbox) | Generates a standalone Web App Manifest and service worker that precaches the app shell/data and caches exhibitor photography (`exhibitorgate.com`). |
 | **Data Pipeline** | Python 3 + `openpyxl` | Converts the client's Excel export (`data/source/innovations.xlsx`) into static JSON (`src/data/innovations.json`) at build time. |
 
-*External services & hardware*: Product photography is loaded over HTTPS from `exhibitorgate.com` and cached locally by the service worker. Target hardware is any modern smartphone browser (iOS Safari / Android Chrome), with progressive `navigator.vibrate` haptic feedback where supported.
+*External services & hardware*: Product photography is loaded over HTTPS from `exhibitorgate.com`. Target hardware is any modern smartphone browser (iOS Safari / Android Chrome), with progressive `navigator.vibrate` haptic feedback where supported.
 
 ---
 
@@ -81,14 +80,14 @@ flowchart LR
 ├── AGENTS.md                     # Instructions & rules for AI coding agents and contributors
 ├── DESIGN.md                     # Design system, colour/type tokens, motion & accessibility rules
 ├── README.md                     # Project overview, setup, architecture & technical decisions
-├── index.html                    # Mobile viewport, Apple standalone meta tags, root mount
-├── vite.config.ts                # Tailwind v4, PWA manifest/Workbox, Rolldown chunk splitting
+├── index.html                    # Mobile viewport, meta tags, root mount
+├── vite.config.ts                # Tailwind v4, Rolldown chunk splitting
 ├── tsconfig.json                 # Strict TypeScript config + @/* path alias
 ├── eslint.config.js              # ESLint 9 + typescript-eslint + react-hooks v7
 ├── public/
 │   ├── _redirects                # SPA deep-link rewrite rule for static hosts
 │   ├── favicon.png               # Browser favicon
-│   └── icons/                    # PWA Home Screen icons (192x192, 512x512)
+│   └── icons/                    # Apple touch icon
 ├── data/source/
 │   ├── innovations.xlsx          # Source of truth for all Frankfurt 2026 product data
 │   └── brandbook-2024.pdf        # Brand guidelines (local only, git-ignored)
@@ -163,7 +162,7 @@ npm run dev
 
 Open `http://localhost:5173` in your browser.
 - On **desktop**, the app renders inside a centered `430 px` mobile viewport frame so proportions and bottom sheets match a real smartphone.
-- To test on a **physical phone** on the same Wi-Fi network, run `npx vite --host` and scan/open the printed network URL on your phone (or use Safari → *Share → Add to Home Screen* to test standalone PWA mode).
+- To test on a **physical phone** on the same Wi-Fi network, run `npx vite --host` and scan/open the printed network URL on your phone.
 
 ---
 
@@ -175,7 +174,7 @@ Open `http://localhost:5173` in your browser.
 npm run build
 ```
 
-This runs strict TypeScript checking (`tsc --noEmit`), compiles optimized CSS and code-split JS chunks into `dist/`, and generates the PWA manifest (`dist/manifest.webmanifest`) and Workbox service worker (`dist/sw.js`).
+This runs strict TypeScript checking (`tsc --noEmit`), compiles optimized CSS and code-split JS chunks into `dist/`.
 
 Preview the production build locally with:
 
@@ -196,7 +195,7 @@ npm run preview
 
 ### Why this web stack was chosen
 
-- **Vite + React Router over Next.js**: All 214 innovations come from a static exhibition export and run inside an interactive, offline-friendly event PWA. Vite avoids server runtime complexity and gives instant client-side route transitions.
+- **Vite + React Router over Next.js**: All 214 innovations come from a static exhibition export and run inside an interactive event website. Vite avoids server runtime complexity and gives instant client-side route transitions.
 - **HTML5 `<canvas>` over SVG DOM for `ParticleField`**: Rendering 1,424 `<circle>` SVG elements in the browser DOM taxes layout and compositing on mobile Safari. Drawing pre-formatted `rgba` particle layers on a Retina-scaled `<canvas>` keeps Home animations smooth at 60–120 fps, pauses automatically when the tab is backgrounded (`visibilitychange`), and renders a static frame under `prefers-reduced-motion`.
 - **Native CSS `scroll-snap` over heavy JS carousel libraries**: `scroll-snap-type: x mandatory` + `overscroll-behavior-x: contain` delivers genuine iOS/Android swipe physics at **0 KB library cost**, enhanced with accessible slide markers, `fetchPriority="high"` on the first hero photo, and `scrollend` live status updates.
 - **`@use-gesture/react` + `motion` for the venue map**: Standard browser scrolling conflicts with 2D map panning and pinching. Combining `touch-action: none` with `useGesture` (`onDrag`, `onPinch`, `onWheel`) and Motion `MotionValue`s gives lag-free multi-touch manipulation plus spring-animated zoom buttons.
@@ -220,17 +219,17 @@ npm run preview
 npm run check       # Runs tsc --noEmit (strict TypeScript) + eslint . (ESLint 9 + React Hooks v7)
 npm run typecheck   # TypeScript compiler check only
 npm run lint        # ESLint check only
-npm run build       # Verifies full production build + PWA service worker generation
+npm run build       # Verifies full production build
 ```
 
 ### What has been verified
 - `npm run check`: **0 TypeScript errors and 0 ESLint warnings/errors** (including React 19 strict ref/hook rules).
-- `npm run build`: **0 bundler warnings**, verified chunk sizes and Workbox precache generation (`16 entries`, `dist/sw.js`).
+- `npm run build`: **0 bundler warnings** and verified chunk sizes.
 - `python3 -m py_compile scripts/import-excel.py`: Verified data import pipeline syntax.
 - Dataset edge-case check across all 214 items (including index-qualified slide keys for duplicate image URLs on item `94-195`).
 
 ### Known testing limitations
-- Automated live browser clicks via Chrome DevTools MCP could not run in this environment because Chrome remote debugging was not enabled locally; touch gestures (2-finger pinch, Vaul sheet drag, Safari standalone PWA bar) should be verified directly in a browser or on a smartphone.
+- Automated live browser clicks via Chrome DevTools MCP could not run in this environment because Chrome remote debugging was not enabled locally; touch gestures (2-finger pinch, Vaul sheet drag, Safari address bar) should be verified directly in a browser or on a smartphone.
 
 ---
 
