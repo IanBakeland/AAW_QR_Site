@@ -2,65 +2,81 @@ import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { HomeField, type HomePulse } from '@/components/home-field';
+import { askTiltPermission, holdTilt, startTilt, tilt, updateTilt } from '@/components/tilt';
 import { countBy, innovations, UI_COPY } from '@/data';
 import { tap, useAppState } from '@/state/app-state';
 import { colors, type } from '@/theme';
 
 /**
- * Home, 1:1 the Figma "home" frame (Frame 58, 440 × 956): centred A@W wordmark and intro, the
+ * Home, on the Figma "home" frame (Frame 58, 440 × 956): centred A@W wordmark and intro, the
  * fifteen subcategory tags joined by one thin line, the wall cloud and three chevrons to the
- * full list. English only, like the frame. Positions scale with the screen: x with the width,
- * y with the height, sizes with the smaller of the two so rows never collide.
+ * full list. English only, like the frame. The tags keep the frame's look but are respaced on an
+ * even rhythm (no overlaps, nothing past the screen edge). Positions scale with the screen: x with
+ * the width, y with the height, sizes with the smaller of the two so rows never collide.
+ * Tilting the phone leans the web and the cloud a little (tilt.ts).
  */
 
 const DESIGN_W = 440;
 const DESIGN_H = 956;
 const COPY = UI_COPY.en;
 
-/** Subcategory tags: [subcategory (source name), x, y, width, height] in frame px. */
+/**
+ * Subcategory tags: [subcategory (source name), x, y, width, depth] in frame px. Ten rows on one
+ * rhythm (66 px), alternating a pair and a single that steps left / right, so the web zigzags down
+ * the screen with at least 24 px to the screen edges and 18 px between tags (one tag of each pair
+ * sits 8 px off the row, so the web never reads as a grid). Widths fit the
+ * uppercase labels. Depth (0..1) scales how far a tag leans with the phone: a little parallax.
+ */
 const TAGS: [string, number, number, number, number][] = [
-  ['Fixed lighting', 29, 204, 139, 43],
-  ['Façade and exterior cladding', 147, 245, 300, 41],
-  ['Soft Flooring', 37, 309, 150, 42],
-  ['Sanitary ware', 207.5, 326, 153, 39],
-  ['Interior layout/design', 20, 381, 232, 42],
-  ['Decorative panels', 225.5, 399, 192, 40],
-  ['Other Interior finishing', 28.5, 460, 243, 42],
-  ['Hard Flooring', 279.5, 494, 156, 38],
-  ['Partition walls and acoustic walls', -16, 537, 353, 42],
-  ['Interior joinery', 266, 593, 171, 36],
-  ['Other Building systems', 37, 612, 239, 42],
-  ['Ceilings', 58, 671, 103, 42],
-  ['Wall coverings', 262.5, 671.5, 166, 42],
-  ['Exterior joinery', 151.5, 712, 176, 43],
-  ['Roof covering', 148, 798, 157, 42],
+  ['Fixed lighting', 60, 192, 148, 0.7],
+  ['Ceilings', 313, 184, 103, 0.45],
+  ['Façade and exterior cladding', 116, 258, 300, 0.9],
+  ['Soft Flooring', 24, 324, 151, 0.55],
+  ['Sanitary ware', 223, 332, 153, 1],
+  ['Interior layout/design', 72, 390, 233, 0.75],
+  ['Decorative panels', 36, 456, 193, 0.5],
+  ['Hard Flooring', 260, 448, 156, 0.85],
+  ['Other Interior finishing', 141, 522, 243, 0.65],
+  ['Partition walls and acoustic walls', 30, 588, 353, 1],
+  ['Interior joinery', 24, 654, 171, 0.6],
+  ['Wall coverings', 238, 662, 166, 0.8],
+  ['Other Building systems', 147, 720, 239, 0.5],
+  ['Exterior joinery', 50, 786, 176, 0.9],
+  ['Roof covering', 259, 778, 157, 0.55],
 ];
+const TAG_H = 40;
+const TAG_LEAN = 12; // px a tag of depth 1 moves at full tilt: enough to feel, too little to miss a tap
 
-/** The network line (Figma "Vector 24") in frame px. */
-const LINE: [number, number][] = [
-  [321.253, 22.499], [0.253, 0.499], [171.753, 101], [156.253, 156.499], [35.753, 101], [52.753, 235],
-  [296.753, 204], [327.253, 275], [208.753, 334.499], [54.753, 258], [26.753, 368.499], [363.753, 390],
-  [344.253, 470], [71.253, 445.499], [241.753, 516], [111.753, 556], [233.753, 579.499],
-].map(([x, y]) => [x + 55, y + 226]);
-
-/** Every line vertex pinned to its nearest tag, so the line follows the tags when they scale. */
-const ANCHORS = LINE.map(([x, y]) => {
-  let best = 0;
-  let bestD = Infinity;
-  TAGS.forEach(([, tx, ty, tw, th], k) => {
-    const d = Math.hypot(Math.max(tx - x, 0, x - tx - tw), Math.max(ty - y, 0, y - ty - th));
-    if (d < bestD) {
-      bestD = d;
-      best = k;
-    }
-  });
-  return { tag: best, dx: x - TAGS[best][1], dy: y - TAGS[best][2] };
-});
+/**
+ * The network line: from beside the intro, through a point inside every tag (hidden under it, so the
+ * line runs edge to edge between tags), and into the chevrons to the full list. The order skips
+ * between rows now and then, so a few long diagonals cross the web like in the Figma frame.
+ * Tag points are [tag index, u, v] (fractions of the tag); free ends are [-1, x, y] in frame px.
+ */
+const LINE: [number, number, number][] = [
+  [-1, 388, 160],
+  [1, 0.5, 0.4], [3, 0.4, 0.5], [0, 0.35, 0.6], [2, 0.3, 0.5], [4, 0.7, 0.4], [5, 0.6, 0.5],
+  [7, 0.4, 0.4], [9, 0.25, 0.4], [6, 0.3, 0.6], [8, 0.5, 0.5], [11, 0.6, 0.6], [13, 0.35, 0.5],
+  [10, 0.4, 0.4], [12, 0.55, 0.5], [14, 0.65, 0.4],
+  [-1, 220, 858],
+];
 
 const subCounts = countBy((i) => i.subcategory.en);
 const idsOfSub = (sub: string) => innovations.filter((i) => i.subcategory.en === sub).map((i) => i.id);
 // the filter event gathers at the tag and is sent up out of the screen (to the wall) before the overview opens
 const PULSE_TO_NAVIGATE_MS = 1100;
+
+/** Line vertices in px for a stage scale; `lean(k)` = the current offset of tag k. */
+function linePoints(sx: number, sy: number, k: number, lean: (tag: number) => [number, number]) {
+  return LINE.map(([tag, u, v]) => {
+    if (tag < 0) return `${(u * sx).toFixed(1)},${(v * sy).toFixed(1)}`;
+    const [, x, y, w] = TAGS[tag];
+    const [lx, ly] = lean(tag);
+    return `${(x * sx + u * w * k + lx).toFixed(1)},${(y * sy + v * TAG_H * k + ly).toFixed(1)}`;
+  }).join(' ');
+}
+
+const noLean = (): [number, number] => [0, 0];
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -68,6 +84,8 @@ export function HomePage() {
   const [pulse, setPulse] = useState<HomePulse>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
+  const lineRef = useRef<SVGPolylineElement | null>(null);
+  const tagRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [stage, setStage] = useState({ width: 0, height: 0 });
 
   // Measure the page itself (not window.innerHeight) so tags, line and particles share one frame.
@@ -89,11 +107,40 @@ export function HomePage() {
   const sy = stage.height / DESIGN_H;
   const k = Math.min(sx, sy);
 
-  const line = useMemo(
-    () =>
-      ANCHORS.map(({ tag, dx, dy }) => `${(TAGS[tag][1] * sx + dx * k).toFixed(1)},${(TAGS[tag][2] * sy + dy * k).toFixed(1)}`).join(' '),
-    [sx, sy, k],
-  );
+  const line = useMemo(() => linePoints(sx, sy, k, noLean), [sx, sy, k]);
+
+  // Tilt: the tags lean by their depth and the line follows them. Written straight to the DOM once
+  // per frame (no React render), only while the sensor sends data. Off with reduced motion.
+  useEffect(() => {
+    if (!stage.width || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const stop = startTilt();
+    const lean = (tag: number): [number, number] => [tilt.x * TAG_LEAN * TAGS[tag][4] * k, tilt.y * TAG_LEAN * TAGS[tag][4] * k];
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      if (document.hidden || !updateTilt(dt)) return;
+      tagRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const [lx, ly] = lean(i);
+        el.style.transform = `translate3d(${lx.toFixed(2)}px, ${ly.toFixed(2)}px, 0)`;
+      });
+      lineRef.current?.setAttribute('points', linePoints(sx, sy, k, lean));
+    };
+    raf = requestAnimationFrame(frame);
+    const release = () => holdTilt(false);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    return () => {
+      cancelAnimationFrame(raf);
+      stop();
+      release();
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+    };
+  }, [stage.width, sx, sy, k]);
 
   // A tag is a filter: its photos gather into a formation at the tag (like a phone zone on the wall).
   const pulseAt = (sub: string, el: HTMLElement) =>
@@ -120,7 +167,15 @@ export function HomePage() {
   const fs = (px: number) => `${(px * k).toFixed(2)}px`;
 
   return (
-    <main ref={stageRef} className="relative h-full w-full overflow-hidden bg-bg select-none">
+    <main
+      ref={stageRef}
+      className="relative h-full w-full overflow-hidden bg-bg select-none"
+      // the lean freezes under a finger; iOS asks for the motion sensor on a tap beside the tags
+      onPointerDown={() => holdTilt(true)}
+      onClick={(e) => {
+        if (!(e.target as Element).closest('a')) askTiltPermission();
+      }}
+    >
       {stage.width > 0 && (
         <>
           <h1
@@ -137,15 +192,18 @@ export function HomePage() {
           </p>
 
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" fill="none">
-            <polyline points={line} stroke={colors.paper} strokeWidth={1} />
+            <polyline ref={lineRef} points={line} stroke={colors.paper} strokeWidth={1} />
           </svg>
 
           <nav aria-label={COPY.subcategoriesNav} className="absolute inset-0">
-            {TAGS.map(([sub, x, y, w, h]) => {
+            {TAGS.map(([sub, x, y, w], i) => {
               const active = leaving === sub;
               return (
                 <Link
                   key={sub}
+                  ref={(el) => {
+                    tagRefs.current[i] = el;
+                  }}
                   to={`/materials?sub=${encodeURIComponent(sub)}`}
                   onClick={(e) => openSub(e, sub)}
                   onPointerEnter={(e) => {
@@ -155,7 +213,7 @@ export function HomePage() {
                   className={`group absolute flex items-center justify-center no-underline transition-colors duration-75 hover:bg-accent active:bg-accent ${
                     active ? 'bg-accent' : 'bg-paper'
                   }`}
-                  style={{ left: x * sx, top: y * sy, minWidth: w * k, height: h * k, paddingInline: 10 * k }}
+                  style={{ left: x * sx, top: y * sy, minWidth: w * k, height: TAG_H * k, paddingInline: 10 * k }}
                 >
                   <span
                     className={`whitespace-nowrap group-hover:text-paper group-active:text-paper ${active ? 'text-paper' : 'text-ink'}`}

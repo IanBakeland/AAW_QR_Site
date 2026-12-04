@@ -14,6 +14,7 @@ import {
   smoothstep,
   TAU,
 } from './wall-particles';
+import { tilt } from './tilt';
 
 /**
  * Home cloud: the A@W material wall (ThreeToTouchDesigner, particles.wgsl) on the Figma "home"
@@ -29,6 +30,7 @@ import {
  * - filter event (a phone zone on the wall): `pulse` at a tag recolours the field from that tag
  *   outward with the subcategory's photos and pulls nearby particles into a dense formation of
  *   two or three of them (formationPoint + spiral approach), with an energy ring and livelier springs
+ * - tilt (tilt.ts): the forms lean with the phone; the springs make the particles follow fluidly
  * - glsl_sim spring per particle, glsl_grade colours, the wall's lit-sphere sprite with normal
  *   blending (wall-particles.ts); noise is baked into coarse grids per frame like glsl_folds
  *
@@ -65,6 +67,10 @@ const COLOR_TIME = 0.7;
 const ZONE_FADE = 0.8; // s, a pulse fades in fast and lets go after HOLD
 const HOLD = 3.5; // s
 const GRID_STEP = 0.12; // noise-space units per grid cell
+// Tilt: forms lean further than the tags (TAG_LEAN in home.tsx), so the cloud reads as the nearer
+// layer; small next to the rise, so the cloud still always travels up and out of the top.
+const LEAN_X = 0.07; // of the screen width at full tilt
+const LEAN_Y = 0.03; // of the screen height
 
 type Form = { cx: number; cy: number; r: number; cos: number; sin: number; sx: number; sy: number; pid: number; pidB: number; blendB: number };
 
@@ -94,8 +100,9 @@ function makeForms(t: number, W: number, H: number, photos: number[], out: Form[
     const f = out[k];
     f.r = L.r * kx;
     const reach = f.r * L.sy; // vertical extent of the form
-    f.cx = L.x * kx + W * 0.05 * Math.sin(t * fx + phx);
-    f.cy = mix(H + reach * 1.15, -reach * 1.5, Math.pow(p, RISE_EASE)) + H * 0.015 * Math.sin(t * fy + phy);
+    const depth = mix(0.6, 1.2, rnd(k, 26)); // each form its own depth: the cloud shears a little as it leans
+    f.cx = L.x * kx + W * 0.05 * Math.sin(t * fx + phx) + tilt.x * W * LEAN_X * depth;
+    f.cy = mix(H + reach * 1.15, -reach * 1.5, Math.pow(p, RISE_EASE)) + H * 0.015 * Math.sin(t * fy + phy) + tilt.y * H * LEAN_Y * depth;
     f.cos = Math.cos(a);
     f.sin = Math.sin(a);
     f.sx = L.sx * breathe;
