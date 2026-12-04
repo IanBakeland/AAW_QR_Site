@@ -41,6 +41,8 @@ export const SEMINAR = { x: 41.0, y: 8.5, r: 1.85 };
 
 export const STAND_H = 0.95;
 export const YOU: Point2D = [22.5, 8.5];
+/** Illustrative spot of the A@W touch wall installation: a wall along the back of the transit gallery, behind "You are here". */
+export const TOUCH_WALL = { x: 20.8, y: 7.3, w: 3.4, h: 2.2 };
 
 /** Precomputed carpet stripe tick segments along the central transit bridge and entrance stem. */
 export const CARPET_TICKS: [Point2D, Point2D][] = (() => {

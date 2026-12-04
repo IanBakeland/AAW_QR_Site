@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "check": "tsc --noEmit && eslint .",
-    "import-data": "python3 scripts/import-excel.py"
+    "import-data": "python3 scripts/import-excel.py",
+    "import-palettes": "python3 scripts/extract-palettes.py"
   },
   "dependencies": {
     "@use-gesture/react": "^10.3.1",

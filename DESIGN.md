@@ -43,7 +43,7 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 | `ink` | `#0A0A0C` | High-contrast text/icons on `paper` |
 | `inkMuted` | `rgba(10,10,12,0.5)` | Count inside a selected white `Chip` |
 | `scrim` | `rgba(10,10,12,0.55)` | Translucent backing for `IconButton`s overlaid on photography |
-| `dotIdle` | `rgba(255,255,255,0.4)` | Inactive carousel slide indicators |
+| `dotIdle` | `#9A9A9A` | Inactive carousel diamond indicators (Figma final design) |
 | `accent` | `#0072B6` | Belgium edition colour (Pantone 300) |
 
 ### Strict rules for `accent` (`#0072B6`)
@@ -52,7 +52,7 @@ Use `accent` **exclusively** for:
 - Edition city (`KORTRIJK`) on Home and Material List
 - Target stand block on the 3D/2D venue map
 - Pinned state (filled pin icon, `"Pinned via Scan & Pin"` button)
-- `<Placeholder>` `[bracketed]` non-source values
+- `<Placeholder>` bold white non-source values
 - Brand `>>>` chevrons on the wayfinding link
 - Active subcategory underline, `"Read more"` toggle, and `:active` press state on Home tags
 
@@ -69,9 +69,13 @@ Used **only as small visual markers**: 7 px chip dots, 6 px Home tag dots, 3 px 
 | `redOchre` | `#B4664A` | Carcass, building envelope | Facade & structure |
 | `cerulean` | `#8FD3E0` | Software & Digital Services | Openings & sky |
 
+### Flag colours (`flagColors`)
+
+Used only to draw the EN (UK), NL and FR flags of the language switch on Material Detail. These are flag imagery, never UI colours.
+
 ### Venue map palette (`mapColors`)
 
-Dark architectural greys (`#141518` to `#3A3B40`) keep halls and booth extrusions recessed behind white route lines and the blue target stand (`#0072B6` top face with `#005A90` / `#00466F` shaded sides). Feature green zones and the seminar room use muted architectural greens (`#1A3322` / `#2D593B`).
+Flat black & white, no outlines or borders anywhere on the stand finder. Hall floors `#161616`, gallery / entrance / bars `#1F1F1F`, feature zones and seminar room `#262626`. Stands are a white 3D system: `#FFFFFF` top with `#D6D6D6` / `#AFAFAF` shaded sides (2D: white tiles). The target stand is accent blue (`#0072B6` top, `#005A90` / `#00466F` sides). Motion: stands grow in subtly (scale 0.9 → 1, staggered back to front) when the map appears, then the target stand turns blue and rises a little. The stand header uses the overview hierarchy (`exhibitor`, `hero`), the route sheet `cardHeading` + `small`. The touch wall behind "You are here" is a flat `feature` plane with ~90 tiny dots in real photo colours drifting up (CSS `wall-dot`, still with reduced motion). A minimal light "Floor plan" label sits top-right of the map; the route sheet's third snap shows "More at stand N" with the small cards.
 
 ---
 
@@ -85,7 +89,7 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 |---|---|---|---|---|
 | `logo` | 19 px / 18 px | 700 | `-0.2px` | Two-line `ARCHITECT` / `@WORK` header mark |
 | `display` | 30 px / 33 px | 700 | `-0.4px` | List screen heading (`Innovations`) |
-| `title` | 25 px / 28 px | 700 | `UPPERCASE`, `-0.2px` | Product title on Material Detail |
+| `title` | 24 px / 28 px | 700 | `UPPERCASE` | Product title + "More at stand" heading on Material Detail |
 | `heading` | 19 px / 23 px | 700 | — | Section headers, Stand header, empty states |
 | `cardTitle` | 15 px / 18 px | 700 | `UPPERCASE` | MaterialCard title, sticky detail top bar |
 | `body` | 15 px / 22 px | 300 | — | Product descriptions, search input, route steps |
@@ -93,6 +97,16 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 | `small` | 13 px / 18 px | 300 | — | Card excerpts, subtitles, metadata |
 | `label` | 11 px / 14 px | 700 | `UPPERCASE`, `+0.7px` | Exhibitor name, edition, EN/NL/FR switch, step numbers |
 | `chip` | 12 px / 15 px | 500 | — | Filter chips, static tags, Home tags |
+| `wordmark` | 40 px / 46 px | 700 | — | Centred `A@W` header mark (home, overview + detail) |
+| `homeIntro` | 16 px / 18 px | 700 | — | Centred intro under the home wordmark |
+| `hero` | 40 px / 46 px | 700 | — | Overview heading (`Innovations`) |
+| `exhibitor` | 16 px / 18 px | 300 | `UPPERCASE`, `+0.64px` | Exhibitor name on cards and detail |
+| `cardHeading` | 16 px / 18 px | 700 | `UPPERCASE` | Innovation card title |
+| `bodyLg` | 16 px / 23 px | 300 | — | Detail description, pin button label (bold) |
+| `tag` | 12 px / 14 px | 700 | — | Detail tags, subcategory chips |
+| `tagLg` | 14 px / 16 px | 700 | — | Card tags, product-group chips |
+| `findLabel` | 14 px / 16 px | 400 | `UPPERCASE`, `+0.56px` | `FIND AT` label in the blue stand block |
+| `findNumber` | 32 px / 36 px | 600 | `+1.28px` | Stand number in the blue stand block |
 
 All text renders through `<AppText variant="…" as="…">` to keep semantic HTML (`h1`, `h2`, `p`, `span`) decoupled from typographic styling.
 
@@ -116,7 +130,7 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 
 - **Primitives (`src/components/ui.tsx`)**: Stateless, token-driven building blocks (`AppText`, `Icon`, `Logo`, `IconButton`, `Chip`, `Tag`, `Button`, `ExampleBadge`, `Placeholder`, `Chevrons`).
 - **`MaterialCard` (`src/components/material-card.tsx`)**: Uses a semantic `<article>` with a stretched `<Link>` overlay on the heading and a sibling `<IconButton>` for Scan & Pin—avoiding invalid nested `<button>`-inside-`<a>` markup while keeping the full card clickable.
-- **`ParticleField` (`src/components/particle-field.tsx`)**: Renders all 1,424 product and ambient dust particles on a DPR-scaled HTML5 `<canvas>` with zero DOM node overhead.
+- **`HomeField` / `WallField` (`src/components/home-field.tsx`, `wall-field.tsx`)**: Phone ports of the material wall particle system. Particle colours come from the real product photos (`particle-palettes.json`), never from invented colours. Particles are drawn like the wall: small lit spheres with normal (over) blending, dense and concentrated, not an additive glow. Home: four drifting forms in the lower half (the more colourful half of the photos), layered over the tags with `mix-blend-mode: lighten` so the white tags stay white and their labels take the particle colours; a tag tap gathers that subcategory's photos into a formation at the tag. Overview header: occasional single fragments drifting corner to corner; a filter pick sends one at once.
 - **`ImageCarousel` (`src/components/image-carousel.tsx`)**: Built on native CSS `scroll-snap-type: x mandatory` and `overscroll-behavior-x: contain` for authentic touch momentum, paired with accessible slide markers and `scrollend` announcements.
 - **`IsoMap` (`src/components/iso-map.tsx`)**: Pure vector `<svg>` renderer separated from the floor-plan model in `src/data/venue.ts`.
 
@@ -127,9 +141,9 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 | Component | Appearance | Used for |
 |---|---|---|
 | `<ExampleBadge label="…" />` | Uppercase `9 px` label inside a `1 px` dashed border | Illustrative regions (`Floor plan · mapped stand positions`) |
-| `<Placeholder>…</Placeholder>` | Inline `#0072B6` text wrapped in `[brackets]` | Illustrative values (`[left into Hall 1]`, `[~55 m · 1 min walk]`) |
+| `<Placeholder>…</Placeholder>` | Inline bold (700) white text | Illustrative values (`left into Hall 1`, `north aisle`) |
 
-Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [2]`). Never apply blue brackets to real source data.
+Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [2]`). Never apply placeholder styling to real source data.
 
 ---
 
@@ -155,7 +169,7 @@ All animations honour `prefers-reduced-motion: reduce`: route transitions become
 
 - **Mobile viewport (`< 520 px`)**: `.app-shell` fills `100% × 100dvh` edge-to-edge, honouring `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)` for iPhone notches and Home Indicators, with `overscroll-behavior: none` to prevent browser rubber-banding.
 - **Compact mobile heights (`< 560 px` stage on Home / `< 720 px` viewport on Stand Finder)**:
-  - Home switches tags to compact padding and runs a 4-pass horizontal/vertical collision-avoidance layout (`placeTags`) so long German subcategory names never clip or overlap on iPhone SE–class screens.
+  - Home follows the Figma frame (440 × 956) 1:1: x scales with the width, y with the height, type and tag sizes with the smaller factor so rows keep their spacing on short screens. Labels are the English source names, as in the frame.
   - Stand Finder tightens control gaps and sheet padding so the map remains spacious.
 - **Desktop & tablet presentation (`>= 520 px`)**: `.app-shell` centers a `430 px`-wide mobile frame (`100dvh`) with hairline side borders over a `#050507` dark stage, preserving mobile proportions during laptop reviews and classroom projections.
 

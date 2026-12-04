@@ -7,18 +7,19 @@ import { colors } from '@/theme';
 type Props = {
   images: string[];
   title: string;
-  categoryColor: string;
-  height: number;
+  height: number | string;
   lang: Lang;
+  /** Distance (px) from the bottom of the carousel to the slide indicators. */
+  dotsBottom?: number | string;
 };
 
 /**
  * Native CSS scroll-snap hero gallery (Modern Web Guidance: carousel + optimize-image-priority).
  * - First image is elevated with fetchPriority="high" (LCP candidate); off-screen slides use fetchPriority="low" + loading="lazy".
- * - Active slide marker widens into a short pill alongside colour change so active state never relies on colour alone (WCAG 1.4.1).
+ * - Slide markers are the Figma "final designs" diamonds: active is white and slightly larger so state never relies on colour alone (WCAG 1.4.1).
  * - Settles via native `scrollend` with a debounced `scroll` fallback, announcing slide changes politely to assistive tech.
  */
-export function ImageCarousel({ images, title, categoryColor, height, lang }: Props) {
+export function ImageCarousel({ images, title, height, lang, dotsBottom = 12 }: Props) {
   const t = UI_COPY[lang];
   const tRef = useRef(t);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -139,7 +140,8 @@ export function ImageCarousel({ images, title, categoryColor, height, lang }: Pr
       {images.length > 1 ? (
         <nav
           aria-label={t.choosePhoto}
-          className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1"
+          className="absolute inset-x-0 z-10 flex items-center justify-center"
+          style={{ bottom: dotsBottom }}
         >
           {images.map((uri, i) => {
             const isCurrent = i === active;
@@ -150,25 +152,21 @@ export function ImageCarousel({ images, title, categoryColor, height, lang }: Pr
                 aria-label={t.goToPhoto(i + 1)}
                 aria-current={isCurrent ? 'true' : undefined}
                 onClick={() => goToSlide(i)}
-                className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center border-0 bg-transparent p-1.5"
+                className="inline-flex min-h-[24px] min-w-[18px] items-center justify-center border-0 bg-transparent p-1"
               >
                 <span
-                  className={`block h-[7px] rounded-full transition-all duration-150 ${
-                    isCurrent ? 'w-4' : 'w-[7px]'
-                  }`}
-                  style={{ backgroundColor: isCurrent ? colors.text : colors.dotIdle }}
+                  className="block rotate-45 transition-all duration-150"
+                  style={{
+                    width: isCurrent ? 8 : 7,
+                    height: isCurrent ? 8 : 7,
+                    backgroundColor: isCurrent ? colors.text : colors.dotIdle,
+                  }}
                 />
               </button>
             );
           })}
         </nav>
       ) : null}
-
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[3px]"
-        style={{ backgroundColor: categoryColor }}
-        aria-hidden="true"
-      />
     </section>
   );
 }

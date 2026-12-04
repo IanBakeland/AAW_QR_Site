@@ -11,7 +11,7 @@ Central instruction guide for AI coding agents and human contributors working on
 ### Non-negotiable rules (in priority order)
 
 1. **Zero invented product facts.** Every exhibitor, title, description, category, subcategory, stand number, image, and Scan & Pin URL comes strictly from `data/source/innovations.xlsx` via `src/data/innovations.json`.
-2. **Honest markers on illustrative content.** Anything not in the Excel export must be visibly marked with `<ExampleBadge />` (whole areas) or `<Placeholder>` (`[blue brackets]` for inline values).
+2. **Honest markers on illustrative content.** Anything not in the Excel export must be visibly marked with `<ExampleBadge />` (whole areas) or `<Placeholder>` (bold white for inline values).
 3. **App-grade mobile web feel.** Keep `100dvh` viewport locking, safe-area insets, 60–120 fps GPU/Canvas animations, and zero dead buttons.
 4. **Strict A@W visual identity.** Follow the monochrome + Belgium-blue `#0072B6` brand system in [`DESIGN.md`](DESIGN.md).
 
@@ -42,6 +42,7 @@ npm run check        # Run tsc --noEmit && eslint . (MUST pass with 0 errors bef
 npm run build        # Typecheck + build production bundle in dist/
 npm run preview      # Serve production dist/ locally
 npm run import-data  # Regenerate src/data/innovations.json from data/source/innovations.xlsx
+npm run import-palettes  # Regenerate src/data/particle-palettes.json from the wall project's photos (macOS sips)
 ```
 
 ---
@@ -65,7 +66,8 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
 │   ├── innovations.xlsx          # Single source of truth for exhibition content (committed)
 │   └── brandbook-2024.pdf        # Client brand guidelines (local only, git-ignored)
 ├── scripts/
-│   └── import-excel.py           # Converts innovations.xlsx → src/data/innovations.json
+│   ├── import-excel.py           # Converts innovations.xlsx → src/data/innovations.json
+│   └── extract-palettes.py       # Wall photos → 8×8 colour grid per innovation (particle-palettes.json)
 └── src/
     ├── main.tsx                  # React root mount
     ├── app.tsx                   # BrowserRouter, .app-shell, AppStateProvider, AnimatedRoutes
@@ -73,6 +75,7 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
     ├── theme.ts                  # Typed design tokens: colors, materialColors, mapColors, space, type
     ├── data/
     │   ├── innovations.json      # GENERATED — never edit by hand
+    │   ├── particle-palettes.json # GENERATED — photo colour grids for WallField (lazy-loaded)
     │   ├── index.ts              # Types, O(1) lookup Maps, search haystacks, edition parser
     │   └── venue.ts              # Illustrative 2-hall floor plan, pre-sorted booths, standRouteInfo()
     ├── state/
@@ -81,11 +84,13 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
-    │   ├── particle-field.tsx    # Memoized HTML5 <canvas> particle cloud
+    │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere sprites
+    │   ├── home-field.tsx        # Home cloud: live wall port behind the tags, tag tap = filter event
+    │   ├── wall-field.tsx        # Live canvas port of the material wall in the overview header (photo colours, filter events)
     │   ├── image-carousel.tsx    # Native CSS scroll-snap hero gallery with scrollend sync
     │   └── iso-map.tsx           # Memoized 3D/2D SVG venue map renderer
     └── pages/
-        ├── home.tsx              # / — Particle cloud + collision-free subcategory tags
+        ├── home.tsx              # / — Figma home frame: wordmark, tag network, wall cloud (English only)
         ├── material-list.tsx     # /materials — Search, group/subcategory filters, card list
         ├── material-detail.tsx   # /materials/:id — Carousel, EN/NL/FR, pin, stand link, pager
         └── stand-finder.tsx      # /stand/:stand — Pinch-zoom map + Vaul route sheet
@@ -128,8 +133,8 @@ npm run import-data  # Regenerate src/data/innovations.json from data/source/inn
 1. **Content integrity**: Do not edit `src/data/innovations.json` by hand, rewrite truncated titles, or invent exhibitor details. Modify `scripts/import-excel.py` or `data/source/innovations.xlsx` and run `npm run import-data`.
 2. **No client persistence**: Session state (`lang`, `pinned`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested.
 3. **Vaul drawer snap math**: `vaul` computes pixel `snapPoints` against `container.clientHeight` (`translate3d(0, containerHeight - snapPx, 0)`). Keep `Drawer.Content` at `h-full` with its inner wrapper sized to the active snap height (`EXPANDED_SNAP` / `COLLAPSED_SNAP`), and always pass `container={portalContainer}` so the drawer stays inside `.app-shell` on desktop screens.
-4. **Canvas over SVG for particles**: Keep `ParticleField` on HTML5 `<canvas>` with `visibilitychange` pause and `prefers-reduced-motion` support—do not revert to 1,400+ DOM SVG nodes.
-5. **Below-the-fold list performance**: Keep `.card-deferred` (`content-visibility: auto; contain-intrinsic-size: auto none auto 172px`) and `loading="lazy"` restricted to cards at `index >= 6`; keep `index === 0` eager with `fetchPriority="high"`.
+4. **Canvas over SVG for particles**: `HomeField` and `WallField` are phone ports of the wall installation (ThreeToTouchDesigner `particles.wgsl`). Keep them on one HTML5 `<canvas>` with the wall's lit-sphere sprite drawn with normal (over) blending into one ImageData (`dot()`), noise baked into coarse `NoiseGrid`s per frame, a `visibilitychange` pause and `prefers-reduced-motion` still frame—no DOM/SVG particles, no WebGPU requirement.
+5. **Below-the-fold list performance**: Keep `.card-deferred` (`content-visibility: auto; contain-intrinsic-size: auto none auto 215px`) and `loading="lazy"` restricted to cards at `index >= 6`; keep `index === 0` eager with `fetchPriority="high"`.
 
 ---
 

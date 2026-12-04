@@ -1,4 +1,7 @@
-import { memo } from 'react';
+import { animate, motion, useReducedMotion } from 'motion/react';
+import { memo, useEffect, useState } from 'react';
+
+import { loadLibrary, photoColor, rnd } from '@/components/wall-particles';
 
 import { type Lang, UI_COPY } from '@/data';
 import {
@@ -18,6 +21,7 @@ import {
   STAND_H,
   type StandRouteInfo,
   standRouteInfo,
+  TOUCH_WALL,
   YOU,
 } from '@/data/venue';
 import { colors, fontFamily, mapColors } from '@/theme';
@@ -35,9 +39,57 @@ type Props = {
   routeInfo?: StandRouteInfo;
 };
 
-/** Isometric (3D) and top-down (2D) SVG renderer for the illustrative A@W two-hall venue plan. */
+// stands grow in back to front, then the target turns blue and rises a little
+const GROW_STAGGER = 0.004; // s per stand
+const GROW_SPREAD = 0.6; // s, last stand starts by then
+const TARGET_AT = 0.85; // s
+const EASE = [0.22, 1, 0.36, 1] as const;
+const TARGET_H = STAND_H * 1.9; // the target stand rises above the others: a cue that does not rely on colour
+const WALL_DOTS = 90; // subtle particles on the touch wall, coloured by real product photos
+
+/** Colours for the wall dots, sampled from the photo library (lazy chunk shared with the particle fields). */
+function useWallDotColors() {
+  const [dotColors, setDotColors] = useState<string[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadLibrary().then((lib) => {
+      if (!alive || !lib.vivid.length) return;
+      const c = new Float32Array(3);
+      const out = Array.from({ length: WALL_DOTS }, (_, i) => {
+        photoColor(lib, lib.vivid[Math.floor(rnd(i, 80) * lib.vivid.length)], rnd(i, 81), rnd(i, 82), c);
+        const v = (k: number) => Math.round(Math.min(1, c[k]) * 255);
+        return `rgb(${v(0)},${v(1)},${v(2)})`;
+      });
+      setDotColors(out);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return dotColors;
+}
+
+/**
+ * Isometric (3D) and top-down (2D) SVG renderer for the illustrative A@W two-hall venue plan:
+ * flat black & white, no outlines, white 3D stand blocks and the target stand in accent blue.
+ */
 export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, routeInfo }: Props) {
   const t = UI_COPY[lang];
+  const reduced = useReducedMotion();
+  const dotColors = useWallDotColors();
+  // extrusion height of the target stand: starts like the others, rises when it turns blue
+  const [lift, setLift] = useState(reduced ? TARGET_H : STAND_H);
+  useEffect(() => {
+    if (reduced) return;
+    const controls = animate(STAND_H, TARGET_H, {
+      type: 'spring',
+      stiffness: 170,
+      damping: 16,
+      delay: TARGET_AT,
+      onUpdate: setLift,
+    });
+    return () => controls.stop();
+  }, [stand, reduced]);
   const iso = mode === '3d';
   // Isometric 30° projection: maps floor (x, y) onto diamond axes and lifts height `z` straight up.
   const p = (x: number, y: number, z = 0): Point2D =>
@@ -48,11 +100,11 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
   const info = routeInfo ?? standRouteInfo(stand);
   const { targetIndex, path } = info;
   const tgt = BOOTHS[targetIndex];
-  const [tx, ty] = p(tgt.x + tgt.w / 2, tgt.y + tgt.d / 2, iso ? STAND_H : 0);
+  const [tx, ty] = p(tgt.x + tgt.w / 2, tgt.y + tgt.d / 2, iso ? TARGET_H : 0);
   const [yx, yy] = p(...YOU);
 
   // Frame the active route (You are here → Stand) with breathing room for labels and right-side controls
-  const focus: Point2D[] = [...path.map((q) => p(...q)), [tx, ty - 34], [yx, yy - 30], [yx, yy + 24]];
+  const focus: Point2D[] = [...path.map((q) => p(...q)), [tx, ty - 34], [yx, yy - 40], [yx, yy + 40]];
   const xs = focus.map((c) => c[0]);
   const ys = focus.map((c) => c[1]);
   const minX = Math.min(...xs) - 70;
@@ -67,13 +119,13 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
   const vb = [cx - vw * 1.5, cy - vh * 1.5, vw * 3, vh * 3];
 
   // A circle on the floor projects into an isometric ellipse whose semi-axes stretch by √2.
-  const floorCircle = (c: { x: number; y: number; r: number }, stroke: string, fill: string, text?: string) => {
+  const floorCircle = (c: { x: number; y: number; r: number }, fill: string, text?: string) => {
     const [ex, ey] = p(c.x, c.y);
     const rx = iso ? c.r * Math.SQRT2 * COS * S : c.r * S;
     const ry = iso ? c.r * Math.SQRT2 * 0.5 * S : c.r * S;
     return (
       <g key={`${c.x}-${c.y}`}>
-        <ellipse cx={ex} cy={ey} rx={rx} ry={ry} fill={fill} stroke={stroke} strokeWidth={1.1} />
+        <ellipse cx={ex} cy={ey} rx={rx} ry={ry} fill={fill} />
         {text ? (
           <text
             x={ex}
@@ -101,9 +153,7 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
           y={y - 24}
           width={w}
           height={17}
-          fill={accent ? colors.paper : colors.ink}
-          stroke={accent ? 'none' : colors.line}
-          strokeWidth={0.8}
+          fill={accent ? colors.accent : colors.paper}
         />
         <text
           x={x}
@@ -111,7 +161,7 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
           fontSize={9.5}
           fontWeight={700}
           fontFamily={fontFamily}
-          fill={accent ? colors.ink : colors.text}
+          fill={accent ? colors.text : colors.ink}
           textAnchor="middle"
         >
           {text}
@@ -148,20 +198,20 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
       className="block select-none"
     >
       {/* Halls & T-shaped transit gallery */}
-      <polygon points={floor(HALL_1)} fill={mapColors.hall} stroke={mapColors.hallEdge} strokeWidth={1.2} />
-      <polygon points={floor(HALL_2)} fill={mapColors.hall} stroke={mapColors.hallEdge} strokeWidth={1.2} />
-      <polygon points={floor(BRIDGE)} fill={mapColors.transit} stroke={mapColors.hallEdge} strokeWidth={1} />
-      <polygon points={floor(ENTRANCE)} fill={mapColors.transit} stroke={mapColors.hallEdge} strokeWidth={1} />
+      <polygon points={floor(HALL_1)} fill={mapColors.hall} />
+      <polygon points={floor(HALL_2)} fill={mapColors.hall} />
+      <polygon points={floor(BRIDGE)} fill={mapColors.transit} />
+      <polygon points={floor(ENTRANCE)} fill={mapColors.transit} />
 
-      {/* Green feature zones from the floor plan */}
+      {/* Feature zones from the floor plan (flat, no colour) */}
       {GREEN_ZONES.map((g, i) => (
-        <polygon key={`g-${i}`} points={floor(g)} fill={mapColors.green} stroke={mapColors.greenEdge} strokeWidth={0.9} />
+        <polygon key={`g-${i}`} points={floor(g)} fill={mapColors.feature} />
       ))}
 
       {/* Circular bars & seminar room */}
-      {floorCircle(BAR_LEFT, mapColors.boothTop, mapColors.transit, 'BAR')}
-      {floorCircle(BAR_RIGHT, mapColors.boothTop, mapColors.transit, 'BAR')}
-      {floorCircle(SEMINAR, mapColors.greenEdge, mapColors.seminar, 'SEMINAR')}
+      {floorCircle(BAR_LEFT, mapColors.transit, 'BAR')}
+      {floorCircle(BAR_RIGHT, mapColors.transit, 'BAR')}
+      {floorCircle(SEMINAR, mapColors.feature, 'SEMINAR')}
 
       {/* Striped transit walkway */}
       {CARPET_TICKS.map(([a, b], i) => {
@@ -183,53 +233,89 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
         strokeDasharray="6 4"
       />
 
-      {/* Extruded 3D / 2D booth blocks in pre-sorted painter's order */}
-      {SORTED_BOOTHS.map(({ booth: b, index }) => {
+      {/* White 3D / 2D stand blocks in pre-sorted painter's order; they grow in, the target turns blue */}
+      {SORTED_BOOTHS.map(({ booth: b, index }, order) => {
         const isTarget = index === targetIndex;
-        const [top, left, right] = isTarget
-          ? [colors.accent, mapColors.targetLeft, mapColors.targetRight]
-          : [mapColors.boothTop, mapColors.boothLeft, mapColors.boothRight];
-        if (!iso) {
-          return <polygon key={index} points={floor(b)} fill={top} stroke={mapColors.hall} strokeWidth={0.6} />;
-        }
-        // Only the 3 front-facing polygons (left, right, top) are drawn; back faces are always occluded.
+        const H = isTarget ? lift : STAND_H;
+        const grow = { duration: 0.55, ease: EASE, delay: Math.min(order * GROW_STAGGER, GROW_SPREAD) };
+        const recolor = { duration: 0.5, ease: EASE, delay: TARGET_AT };
+        const face = (points: string, white: string, blue: string) =>
+          isTarget ? (
+            <motion.polygon points={points} initial={reduced ? false : { fill: white }} animate={{ fill: blue }} transition={recolor} />
+          ) : (
+            <polygon points={points} fill={white} />
+          );
         return (
-          <g key={index}>
-            <polygon
-              points={pts([
-                p(b.x, b.y + b.d),
-                p(b.x + b.w, b.y + b.d),
-                p(b.x + b.w, b.y + b.d, STAND_H),
-                p(b.x, b.y + b.d, STAND_H),
-              ])}
-              fill={left}
-            />
-            <polygon
-              points={pts([
-                p(b.x + b.w, b.y),
-                p(b.x + b.w, b.y + b.d),
-                p(b.x + b.w, b.y + b.d, STAND_H),
-                p(b.x + b.w, b.y, STAND_H),
-              ])}
-              fill={right}
-            />
-            <polygon
-              points={pts([
-                p(b.x, b.y, STAND_H),
-                p(b.x + b.w, b.y, STAND_H),
-                p(b.x + b.w, b.y + b.d, STAND_H),
-                p(b.x, b.y + b.d, STAND_H),
-              ])}
-              fill={top}
-            />
-          </g>
+          <motion.g
+            key={index}
+            initial={reduced ? false : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={grow}
+            style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}
+          >
+            {iso ? (
+              <>
+                {/* Only the 3 front-facing polygons (left, right, top) are drawn; back faces are always occluded. */}
+                {face(
+                  pts([p(b.x, b.y + b.d), p(b.x + b.w, b.y + b.d), p(b.x + b.w, b.y + b.d, H), p(b.x, b.y + b.d, H)]),
+                  mapColors.boothLeft,
+                  mapColors.targetLeft,
+                )}
+                {face(
+                  pts([p(b.x + b.w, b.y), p(b.x + b.w, b.y + b.d), p(b.x + b.w, b.y + b.d, H), p(b.x + b.w, b.y, H)]),
+                  mapColors.boothRight,
+                  mapColors.targetRight,
+                )}
+                {face(
+                  pts([p(b.x, b.y, H), p(b.x + b.w, b.y, H), p(b.x + b.w, b.y + b.d, H), p(b.x, b.y + b.d, H)]),
+                  mapColors.boothTop,
+                  colors.accent,
+                )}
+              </>
+            ) : (
+              // 2D: white tiles; the hall-coloured hairline is the gap between neighbours, not an outline
+              <g stroke={mapColors.hall} strokeWidth={0.6}>
+                {face(floor(b), mapColors.boothTop, colors.accent)}
+              </g>
+            )}
+          </motion.g>
         );
       })}
+
+      {/* The touch wall: a flat plane with a few drifting photo-coloured particles (CSS animated) */}
+      <g aria-hidden="true">
+        <polygon
+          points={pts([
+            p(TOUCH_WALL.x, TOUCH_WALL.y),
+            p(TOUCH_WALL.x + TOUCH_WALL.w, TOUCH_WALL.y),
+            p(TOUCH_WALL.x + TOUCH_WALL.w, TOUCH_WALL.y, iso ? TOUCH_WALL.h : 0.3),
+            p(TOUCH_WALL.x, TOUCH_WALL.y, iso ? TOUCH_WALL.h : 0.3),
+          ])}
+          fill={mapColors.feature}
+        />
+        {dotColors?.map((fill, i) => {
+          const [dx, dy] = iso
+            ? p(TOUCH_WALL.x + 0.1 + rnd(i, 83) * (TOUCH_WALL.w - 0.2), TOUCH_WALL.y, 0.15 + rnd(i, 84) * (TOUCH_WALL.h - 0.6))
+            : p(TOUCH_WALL.x + 0.1 + rnd(i, 83) * (TOUCH_WALL.w - 0.2), TOUCH_WALL.y - 0.25 + rnd(i, 84) * 0.25);
+          return (
+            <circle
+              key={i}
+              className="wall-dot"
+              cx={dx}
+              cy={dy}
+              r={0.7 + rnd(i, 85) * 0.8}
+              fill={fill}
+              style={{ animationDuration: `${4 + rnd(i, 86) * 4}s`, animationDelay: `-${rnd(i, 87) * 8}s` }}
+            />
+          );
+        })}
+      </g>
 
       {/* You are here marker + callouts */}
       <circle cx={yx} cy={yy} r={9} fill={colors.text} opacity={0.18} />
       <circle cx={yx} cy={yy} r={4.5} fill={colors.text} />
-      {label(yx, yy, t.youAreHere)}
+      {/* below the dot, so the touch wall behind it stays visible */}
+      {label(yx, yy + 42, t.youAreHere)}
       {label(tx, ty - 4, t.standTag(stand), true)}
     </svg>
   );
