@@ -147,6 +147,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
 ---
 
 6. **Touch wall protocol belongs to TouchWall**: the routes, the `{ slot, group, product }` answer, the room pattern (`^[A-Za-z0-9_-]{8,64}$`) and the 30 s ping come from TouchWall's `server/hub.js`, `server/zoneSessions.js`, `worker/index.js` and `src/shared/config.js`. Change them there first; never send anything the Worker does not validate. Do not deploy or change the Worker from this repo (it is shared with ThreeToTouchDesigner).
+8. **`?edge=1` is an experiment, not a feature**: the `html.edge` block in `src/index.css`, `EDGE_EXPERIMENT` in `src/pages/home.tsx` and the `edge-stage` / `edge-bleed` classes belong together (README §8). Do not build on it until it is verified on iPhones; keep it limited to Home.
 7. **Wall ids are generated, never hand-edited**: rerun `npm run import-wall-ids` when the Excel export or the wall's photos change. Wall calls happen on taps only, so Back never wipes a visitor's zone; answers overtaken by a newer tap are ignored.
 
 ## 7. Quality checklist (Definition of Done)
