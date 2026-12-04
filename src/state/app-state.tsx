@@ -5,7 +5,9 @@ import type { NavigateFunction } from 'react-router';
 import { detectDeviceLang, type Lang, UI_COPY } from '@/data';
 import { colors, type } from '@/theme';
 
-/** Prototype state only: nothing is persisted, everything resets on reload. */
+import { useWallLink, type WallLink, type WallMessage } from './wall-link';
+
+/** Prototype state only: nothing is persisted, everything resets on reload (the wall link keeps its ids per tab). */
 type AppState = {
   lang: Lang;
   setLang: (l: Lang) => void;
@@ -15,6 +17,8 @@ type AppState = {
   results: string[];
   setResults: (ids: string[]) => void;
   toast: (message: string) => void;
+  /** Steers this phone's zone on the touch wall (no-op unless opened from the wall's QR code). */
+  wall: WallLink;
 };
 
 const Ctx = createContext<AppState | null>(null);
@@ -84,8 +88,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
+  const wall = useWallLink(
+    useCallback(
+      (m: WallMessage) => {
+        const t = UI_COPY[langRef.current];
+        toast(m.kind === 'zone' ? t.wallZone(m.zone) : m.kind === 'waiting' ? t.wallWaiting : t.wallOffline);
+      },
+      [toast],
+    ),
+  );
+
   return (
-    <Ctx.Provider value={{ lang, setLang, pinned, togglePin, results, setResults, toast }}>
+    <Ctx.Provider value={{ lang, setLang, pinned, togglePin, results, setResults, toast, wall }}>
       {children}
       <div
         aria-live="polite"

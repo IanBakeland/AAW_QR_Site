@@ -268,6 +268,9 @@ export const UI_COPY = {
     step2Mid: ' towards the ',
     step3Prefix: (stand: number) => `Arrive at stand ${stand} — marked blue in `,
     hallPlaceholder: (hall: 1 | 2) => `Hall ${hall}`,
+    wallZone: (zone: string) => `On the wall in zone ${zone}`,
+    wallWaiting: 'All zones busy, you’re next',
+    wallOffline: 'Can’t reach the wall',
   },
   nl: {
     languageLabel: 'Taal',
@@ -337,6 +340,9 @@ export const UI_COPY = {
     step2Mid: ' richting ',
     step3Prefix: (stand: number) => `Aankomst bij stand ${stand} — blauw aangeduid in `,
     hallPlaceholder: (hall: 1 | 2) => `Hal ${hall}`,
+    wallZone: (zone: string) => `Op de muur in zone ${zone}`,
+    wallWaiting: 'Alle zones bezet, jij bent de volgende',
+    wallOffline: 'De muur is niet bereikbaar',
   },
   fr: {
     languageLabel: 'Langue',
@@ -406,5 +412,8 @@ export const UI_COPY = {
     step2Mid: ' vers la ',
     step3Prefix: (stand: number) => `Arrivée au stand ${stand} — indiqué en bleu dans le `,
     hallPlaceholder: (hall: 1 | 2) => `Hall ${hall}`,
+    wallZone: (zone: string) => `Sur le mur dans la zone ${zone}`,
+    wallWaiting: 'Zones occupées, vous êtes le suivant',
+    wallOffline: 'Le mur est injoignable',
   },
 } as const;
