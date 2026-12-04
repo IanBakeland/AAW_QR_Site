@@ -130,7 +130,7 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 
 - **Primitives (`src/components/ui.tsx`)**: Stateless, token-driven building blocks (`AppText`, `Icon`, `Logo`, `IconButton`, `Chip`, `Tag`, `Button`, `ExampleBadge`, `Placeholder`, `Chevrons`).
 - **`MaterialCard` (`src/components/material-card.tsx`)**: Uses a semantic `<article>` with a stretched `<Link>` overlay on the heading and a sibling `<IconButton>` for Scan & Pin—avoiding invalid nested `<button>`-inside-`<a>` markup while keeping the full card clickable.
-- **`HomeField` / `WallField` (`src/components/home-field.tsx`, `wall-field.tsx`)**: Phone ports of the material wall particle system. Particle colours come from the real product photos (`particle-palettes.json`), never from invented colours. Particles are drawn like the wall: small lit spheres with normal (over) blending, dense and concentrated, not an additive glow. Home: four drifting forms in the lower half (the more colourful half of the photos), layered over the tags with `mix-blend-mode: lighten` so the white tags stay white and their labels take the particle colours; a tag tap gathers that subcategory's photos into a formation at the tag. Overview header: occasional single fragments drifting corner to corner; a filter pick sends one at once.
+- **`HomeField` / `WallField` (`src/components/home-field.tsx`, `wall-field.tsx`)**: Phone ports of the material wall particle system. Particle colours come from the real product photos (`particle-palettes.json`), never from invented colours. Particles are drawn like the wall: small lit spheres with normal (over) blending, dense and concentrated, not an additive glow. Home: four drifting forms in the lower half (the more colourful half of the photos), layered over the tags with `mix-blend-mode: lighten` so the white tags stay white and their labels take the particle colours; a tag tap gathers that subcategory's photos into a formation at the tag; the forms lean with the phone's tilt (up to 7 % of the screen width), always still rising. Overview header: occasional single fragments drifting corner to corner; a filter pick sends one at once.
 - **`ImageCarousel` (`src/components/image-carousel.tsx`)**: Built on native CSS `scroll-snap-type: x mandatory` and `overscroll-behavior-x: contain` for authentic touch momentum, paired with accessible slide markers and `scrollend` announcements.
 - **`IsoMap` (`src/components/iso-map.tsx`)**: Pure vector `<svg>` renderer separated from the floor-plan model in `src/data/venue.ts`.
 
@@ -155,6 +155,7 @@ Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [
 | List ↔ Detail ↔ Stand | Motion horizontal iOS push/pop (`x: '24%' ↔ '0%'`) | `260 ms`, `[0.32, 0.72, 0, 1]` |
 | Detail Previous / Next | Motion cross-fade + component key reset | `160 ms` |
 | Home particle cloud | `<canvas>` fade-in + 3-layer sine drift | `1.4 s` fade; `5.2 / 6.9 / 8.6 s` half-periods |
+| Home tilt (`tilt.ts`) | `deviceorientation`, relative to how the phone is held, low-passed. Tags lean by their depth (max `12 px`), the line follows its tags, the particle forms lean further (nearer layer). Frozen while a finger is down so a tag never slides from under it; iOS asks for the sensor only on a tap beside the tags, never on a tag | `20°` = full lean, `0.2 s` smoothing, rest position follows in `3.5 s` |
 | Detail sticky header | Motion `useScroll` + `useTransform` opacity | Mapped across `[heroH - 140, heroH - 70]` |
 | Stand map pan / zoom | `@use-gesture/react` 1:1 drag/pinch + Motion `animate` spring | `stiffness: 320, damping: 28` |
 | Stand route drawer | `vaul` non-modal bottom sheet (`196px` / `388px` snap points) | Native Vaul cubic-bezier + drag physics |
@@ -162,7 +163,7 @@ Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [
 | Touch wall feedback | The same toast, only when opened from the wall's QR code: *On the wall in zone 03* after every pick, *All zones busy, you're next* while queued (then the zone when it arrives), *Can't reach the wall* when a tap fails. Zone numbers are two digits, exactly as on the wall's zone tags. Leaving the wall (**All**) shows nothing. | Answer from the Worker, usually `< 500 ms` |
 | Haptics | `navigator.vibrate` progressive enhancement via `tap()` | `8 ms` tick (`select`), `[12,30,18]` (`success`) |
 
-All animations honour `prefers-reduced-motion: reduce`: route transitions become instant, smooth carousel scrolling switches to `auto`, and the `<canvas>` particle field renders a single crisp static frame with no continuous `requestAnimationFrame` loop.
+All animations honour `prefers-reduced-motion: reduce`: route transitions become instant, smooth carousel scrolling switches to `auto`, Home ignores tilt, and the `<canvas>` particle field renders a single crisp static frame with no continuous `requestAnimationFrame` loop.
 
 ---
 
@@ -170,7 +171,8 @@ All animations honour `prefers-reduced-motion: reduce`: route transitions become
 
 - **Mobile viewport (`< 520 px`)**: `.app-shell` fills `100% × 100dvh` edge-to-edge, honouring `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)` for iPhone notches and Home Indicators, with `overscroll-behavior: none` to prevent browser rubber-banding.
 - **Compact mobile heights (`< 560 px` stage on Home / `< 720 px` viewport on Stand Finder)**:
-  - Home follows the Figma frame (440 × 956) 1:1: x scales with the width, y with the height, type and tag sizes with the smaller factor so rows keep their spacing on short screens. Labels are the English source names, as in the frame.
+  - Home uses the Figma frame (440 × 956) as its coordinate system: x scales with the width, y with the height, type and tag sizes with the smaller factor so rows keep their spacing on short screens. The tags keep the frame's look but are respaced: ten rows on a `66 px` rhythm, pairs and singles stepping left / right (one tag of each pair `8 px` off the row), all `40 px` high, at least `24 px` from the screen edges and `18 px` apart; the line runs through every tag and ends in the chevrons. Checked at 390 × 844 and 375 × 667 for overlaps and edges. Labels are the English source names, as in the frame.
+  - On phones `html`, `body` and `#root` use `bg` (`#0A0A0C`), because Safari 26 colours its status bar and toolbar from that background while the page does not scroll.
   - Stand Finder tightens control gaps and sheet padding so the map remains spacious.
 - **Desktop & tablet presentation (`>= 520 px`)**: `.app-shell` centers a `430 px`-wide mobile frame (`100dvh`) with hairline side borders over a `#050507` dark stage, preserving mobile proportions during laptop reviews and classroom projections.
 

@@ -20,7 +20,7 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 
 | Route | Screen | Experience |
 |---|---|---|
-| `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), under the Figma tag network of the 15 subcategories. |
+| `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), over the tag network of the 15 subcategories. Tilting the phone leans the web and the cloud a little. |
 | `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts, and one-tap Scan & Pin on cards. |
 | `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
@@ -248,6 +248,13 @@ The live site is built and published by GitHub Actions (`.github/workflows/pages
 - **Toast instead of a permanent zone badge**: the existing toast already confirms actions; a permanent badge would compete with the Figma layout on four different screens.
 - **Limitation, no internet**: this site is on HTTPS (GitHub Pages) and cannot call a wall server on the venue's local network (browsers block it as mixed content). Without internet, TouchWall falls back to its own local phone page; see TouchWall's README §8.
 
+### Why Home's tilt works this way
+
+- **`deviceorientation`, not `devicemotion`**: angles mean the same on iOS and Android; the signs of `devicemotion` differ per platform.
+- **Relative to how the phone is held**: the rest position follows the phone within a few seconds, so the web leans when the visitor moves and always settles back into its designed layout.
+- **Never in the way of a tap**: the lean freezes while a finger is down, and on iOS the permission prompt only comes from a tap beside the tags (Safari only allows it from a tap), never from a tag. Android Chrome sends data without a prompt. The limitation: iPhone visitors who only tap tags never see the tilt.
+- **No React render per frame**: the transforms and the line are written to the DOM in one `requestAnimationFrame` loop; the particles read the same smoothed value inside their own loop.
+
 ### Content limitations & honest markers
 
 - **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 1, `106+` → Hall 2). Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
@@ -273,6 +280,7 @@ npm run build       # Verifies full production build
 - `npm run build`: **0 bundler warnings** and verified chunk sizes.
 - `python3 -m py_compile scripts/import-excel.py`: Verified data import pipeline syntax.
 - Dataset edge-case check across all 214 items (including index-qualified slide keys for duplicate image URLs on item `94-195`).
+- **Home layout and tilt** (headless Chromium): no tag overlaps or crosses the screen edge at 390 × 844 and 375 × 667; with simulated orientation events the tags lean up to 8 px, stay put while a finger is down, and drift back once the phone is held still; 0 console errors. Real phones (sensor feel, the iOS prompt) still need a hand test.
 - **Touch wall link, end to end** (headless Chromium driven over the DevTools protocol, against the live Worker with a throwaway room, while listening to the same event stream the wall listens to): a Home tag sends `select` and the wall's stream shows that subcategory in zone 01; opening an innovation sends `product` with the right photo id; **All** frees the zone; with six other phones on the wall the toast says *All zones busy, you're next* and the zone (04) arrives about 6 s after one is freed (2.5 s fade + 3 s retry); the room survives a reload without `?room=`; without a room the site makes no request at all; 0 console errors.
 
 ### Known testing limitations
