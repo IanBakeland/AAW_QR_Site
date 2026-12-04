@@ -65,6 +65,19 @@ body {
   background-color: #050507;
 }
 
+/*
+ * Phones: the page behind the app is the app's own black. Safari 26 colours its status bar (under
+ * the Dynamic Island) and toolbar from the body / html background when the page does not scroll,
+ * so with the darker desktop backdrop (#050507) they showed as separate black bands.
+ */
+@media (max-width: 519px) {
+  html,
+  body,
+  #root {
+    background-color: var(--color-bg);
+  }
+}
+
 /* Mobile-first app frame: full screen on phones, crisp 430px phone viewport on desktop */
 .app-shell {
   position: relative;
