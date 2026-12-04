@@ -16,8 +16,8 @@
  * if landscape ever matters.
  */
 
-const RANGE = 20; // degrees of tilt for a full lean (±1)
-const SETTLE = 3.5; // s for the rest position to follow the way the phone is held
+const RANGE = 14; // degrees of tilt for a full lean (±1): a small turn of the wrist is enough
+const SETTLE = 8; // s for the rest position to follow the way the phone is held (the lean holds a while)
 const SMOOTH = 0.2; // s low-pass on the sensor
 
 type PermissionApi = { requestPermission?: () => Promise<'granted' | 'denied'> };

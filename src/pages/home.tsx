@@ -28,27 +28,28 @@ const COPY = UI_COPY.en;
  * rhythm (66 px), alternating a pair and a single that steps left / right, so the web zigzags down
  * the screen with at least 24 px to the screen edges and 18 px between tags (one tag of each pair
  * sits 8 px off the row, so the web never reads as a grid). Widths fit the
- * uppercase labels. Depth (0..1) scales how far a tag leans with the phone: a little parallax.
+ * uppercase labels. Depth (0..1) scales how far a tag leans with the phone (parallax); tags near a
+ * screen edge stay at 0.7 or less so that even at full tilt they never touch it.
  */
 const TAGS: [string, number, number, number, number][] = [
   ['Fixed lighting', 60, 192, 148, 0.7],
   ['Ceilings', 313, 184, 103, 0.45],
-  ['Façade and exterior cladding', 116, 258, 300, 0.9],
+  ['Façade and exterior cladding', 116, 258, 300, 0.65],
   ['Soft Flooring', 24, 324, 151, 0.55],
   ['Sanitary ware', 223, 332, 153, 1],
-  ['Interior layout/design', 72, 390, 233, 0.75],
+  ['Interior layout/design', 72, 390, 233, 1],
   ['Decorative panels', 36, 456, 193, 0.5],
-  ['Hard Flooring', 260, 448, 156, 0.85],
+  ['Hard Flooring', 260, 448, 156, 0.65],
   ['Other Interior finishing', 141, 522, 243, 0.65],
-  ['Partition walls and acoustic walls', 30, 588, 353, 1],
+  ['Partition walls and acoustic walls', 30, 588, 353, 0.7],
   ['Interior joinery', 24, 654, 171, 0.6],
   ['Wall coverings', 238, 662, 166, 0.8],
-  ['Other Building systems', 147, 720, 239, 0.5],
+  ['Other Building systems', 147, 720, 239, 0.9],
   ['Exterior joinery', 50, 786, 176, 0.9],
   ['Roof covering', 259, 778, 157, 0.55],
 ];
 const TAG_H = 40;
-const TAG_LEAN = 12; // px a tag of depth 1 moves at full tilt: enough to feel, too little to miss a tap
+const TAG_LEAN = 28; // px a tag of depth 1 moves at full tilt: clearly visible; the lean freezes under a finger
 
 /**
  * The network line: from beside the intro, through a point inside every tag (hidden under it, so the

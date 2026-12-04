@@ -69,8 +69,8 @@ const HOLD = 3.5; // s
 const GRID_STEP = 0.12; // noise-space units per grid cell
 // Tilt: forms lean further than the tags (TAG_LEAN in home.tsx), so the cloud reads as the nearer
 // layer; small next to the rise, so the cloud still always travels up and out of the top.
-const LEAN_X = 0.07; // of the screen width at full tilt
-const LEAN_Y = 0.03; // of the screen height
+const LEAN_X = 0.1; // of the screen width at full tilt
+const LEAN_Y = 0.045; // of the screen height
 
 type Form = { cx: number; cy: number; r: number; cos: number; sin: number; sx: number; sy: number; pid: number; pidB: number; blendB: number };
 
