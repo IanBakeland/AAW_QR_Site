@@ -20,7 +20,7 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 
 | Route | Screen | Experience |
 |---|---|---|
-| `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), over the tag network of the 15 subcategories. Tilting the phone leans the web and the cloud a little. |
+| `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), over the tag network of the 15 subcategories. Opened from the wall's QR code, a short welcome step explains the link with the wall first. Tilting the phone leans the web and the cloud a little. |
 | `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts, and one-tap Scan & Pin on cards. |
 | `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
@@ -252,7 +252,7 @@ The live site is built and published by GitHub Actions (`.github/workflows/pages
 
 - **`deviceorientation`, not `devicemotion`**: angles mean the same on iOS and Android; the signs of `devicemotion` differ per platform.
 - **Relative to how the phone is held**: the rest position follows the phone within a few seconds, so the web leans when the visitor moves and always settles back into its designed layout.
-- **Never in the way of a tap**: the lean freezes while a finger is down, and on iOS the permission prompt only comes from a tap beside the tags (Safari only allows it from a tap), never from a tag. Android Chrome sends data without a prompt. The limitation: iPhone visitors who only tap tags never see the tilt.
+- **Never in the way of a tap**: the lean freezes while a finger is down. Safari only shows its motion-sensor prompt in response to a tap, never on page load, so the welcome step's button ("Enter the network") asks for it; a category tap never brings up a dialog. Without the welcome (a link without `?room=`), a tap beside the tags asks instead. Android Chrome sends data without a prompt.
 - **No React render per frame**: the transforms and the line are written to the DOM in one `requestAnimationFrame` loop; the particles read the same smoothed value inside their own loop.
 
 ### Content limitations & honest markers

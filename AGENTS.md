@@ -89,6 +89,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
+    │   ├── home-welcome.tsx      # Welcome step on Home (from the wall's QR code); its button unlocks tilt on iOS
     │   ├── tilt.ts               # Phone tilt for Home (deviceorientation, relative, smoothed, iOS prompt)
     │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere sprites
     │   ├── home-field.tsx        # Home cloud: live wall port behind the tags, tag tap = filter event
