@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PHOTOS = Path.home() / "Documents" / "ThreeToTouchDesigner" / "public" / "photos"
+DEFAULT_PHOTOS = ROOT.parent / "TouchWall" / "public" / "photos"  # the wall this site steers
 DEST = ROOT / "src" / "data" / "particle-palettes.json"
 GRID = 8
 
