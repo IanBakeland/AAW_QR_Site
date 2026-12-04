@@ -1,10 +1,13 @@
+import { AnimatePresence } from 'motion/react';
 import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { HomeField, type HomePulse } from '@/components/home-field';
+import { HomeWelcome } from '@/components/home-welcome';
 import { askTiltPermission, holdTilt, startTilt, tilt, updateTilt } from '@/components/tilt';
 import { countBy, innovations, UI_COPY } from '@/data';
 import { tap, useAppState } from '@/state/app-state';
+import { wallConnected } from '@/state/wall-link';
 import { colors, type } from '@/theme';
 
 /**
@@ -78,6 +81,9 @@ function linePoints(sx: number, sy: number, k: number, lean: (tag: number) => [n
 
 const noLean = (): [number, number] => [0, 0];
 
+// The welcome step shows once per page load, only when the site was opened from the wall's QR code.
+let welcomed = false;
+
 export function HomePage() {
   const navigate = useNavigate();
   const { wall } = useAppState();
@@ -87,6 +93,15 @@ export function HomePage() {
   const lineRef = useRef<SVGPolylineElement | null>(null);
   const tagRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [stage, setStage] = useState({ width: 0, height: 0 });
+  const [welcome, setWelcome] = useState(() => wallConnected && !welcomed);
+
+  // The tap that closes the welcome is also the one Safari needs to ask for the motion sensor.
+  const start = () => {
+    tap();
+    askTiltPermission();
+    welcomed = true;
+    setWelcome(false);
+  };
 
   // Measure the page itself (not window.innerHeight) so tags, line and particles share one frame.
   useEffect(() => {
@@ -165,6 +180,8 @@ export function HomePage() {
   };
 
   const fs = (px: number) => `${(px * k).toFixed(2)}px`;
+  // while the welcome is up, the web waits underneath: hidden, and out of reach of taps and focus
+  const reveal = `transition-opacity duration-700 ${welcome ? 'opacity-0' : 'opacity-100'}`;
 
   return (
     <main
@@ -185,17 +202,17 @@ export function HomePage() {
             A@W
           </h1>
           <p
-            className="absolute left-1/2 m-0 -translate-x-1/2 text-center"
+            className={`absolute left-1/2 m-0 -translate-x-1/2 text-center ${reveal}`}
             style={{ ...type.homeIntro, color: colors.text, top: 115 * sy, width: 283 * k, fontSize: fs(16), lineHeight: fs(18) }}
           >
             {COPY.homeIntro}
           </p>
 
-          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" fill="none">
+          <svg aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full ${reveal}`} fill="none">
             <polyline ref={lineRef} points={line} stroke={colors.paper} strokeWidth={1} />
           </svg>
 
-          <nav aria-label={COPY.subcategoriesNav} className="absolute inset-0">
+          <nav aria-label={COPY.subcategoriesNav} className={`absolute inset-0 ${reveal}`} inert={welcome}>
             {TAGS.map(([sub, x, y, w], i) => {
               const active = leaving === sub;
               return (
@@ -229,19 +246,23 @@ export function HomePage() {
           {/* the wall cloud, over the tags with lighten blending as in the frame */}
           <HomeField pulse={pulse} />
 
-          <Link
-            to="/materials"
-            onClick={() => tap()}
-            aria-label={COPY.allInnovations(innovations.length)}
-            className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center p-3 no-underline transition-opacity duration-100 hover:opacity-80 active:opacity-60"
-            style={{ top: 870 * sy - 12 }}
-          >
-            <svg width={30.8 * k} height={46.3 * k} viewBox="0 0 30.8 46.3" fill="none" aria-hidden="true">
-              {[0, 13, 26].map((dy) => (
-                <path key={dy} d={`M1.14 ${0.97 + dy}L15.64 ${17.97 + dy}L29.64 ${0.97 + dy}`} stroke={colors.paper} strokeWidth={3} />
-              ))}
-            </svg>
-          </Link>
+          <div className={reveal} inert={welcome}>
+            <Link
+              to="/materials"
+              onClick={() => tap()}
+              aria-label={COPY.allInnovations(innovations.length)}
+              className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center p-3 no-underline transition-opacity duration-100 hover:opacity-80 active:opacity-60"
+              style={{ top: 870 * sy - 12 }}
+            >
+              <svg width={30.8 * k} height={46.3 * k} viewBox="0 0 30.8 46.3" fill="none" aria-hidden="true">
+                {[0, 13, 26].map((dy) => (
+                  <path key={dy} d={`M1.14 ${0.97 + dy}L15.64 ${17.97 + dy}L29.64 ${0.97 + dy}`} stroke={colors.paper} strokeWidth={3} />
+                ))}
+              </svg>
+            </Link>
+          </div>
+
+          <AnimatePresence>{welcome && <HomeWelcome k={k} top={300 * sy} onStart={start} />}</AnimatePresence>
         </>
       )}
     </main>

@@ -271,6 +271,10 @@ export const UI_COPY = {
     wallZone: (zone: string) => `On the wall in zone ${zone}`,
     wallWaiting: 'All zones busy, you’re next',
     wallOffline: 'Can’t reach the wall',
+    welcomeLabel: 'A@W touch wall',
+    welcomeTitle: 'Your phone steers the wall',
+    welcomeBody: 'Pick a material group and its innovations gather in your own zone on the wall. Tilt your phone and the network moves with you.',
+    welcomeStart: 'Enter the network',
   },
   nl: {
     languageLabel: 'Taal',
@@ -343,6 +347,10 @@ export const UI_COPY = {
     wallZone: (zone: string) => `Op de muur in zone ${zone}`,
     wallWaiting: 'Alle zones bezet, jij bent de volgende',
     wallOffline: 'De muur is niet bereikbaar',
+    welcomeLabel: 'A@W touch wall',
+    welcomeTitle: 'Jouw telefoon stuurt de muur',
+    welcomeBody: 'Kies een materiaalgroep en de innovaties verzamelen zich in jouw eigen zone op de muur. Kantel je telefoon en het netwerk beweegt mee.',
+    welcomeStart: 'Naar het netwerk',
   },
   fr: {
     languageLabel: 'Langue',
@@ -415,5 +423,9 @@ export const UI_COPY = {
     wallZone: (zone: string) => `Sur le mur dans la zone ${zone}`,
     wallWaiting: 'Zones occupées, vous êtes le suivant',
     wallOffline: 'Le mur est injoignable',
+    welcomeLabel: 'A@W touch wall',
+    welcomeTitle: 'Votre téléphone pilote le mur',
+    welcomeBody: 'Choisissez un groupe de matériaux : ses innovations se rassemblent dans votre zone sur le mur. Inclinez votre téléphone, le réseau bouge avec vous.',
+    welcomeStart: 'Entrer dans le réseau',
   },
 } as const;

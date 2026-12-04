@@ -79,6 +79,9 @@ function readSid() {
 const room = readRoom();
 const sid = room ? readSid() : '';
 
+/** True when this tab was opened from the wall's QR code (now or earlier in this tab). */
+export const wallConnected = room !== '';
+
 async function request(route: 'select' | 'product' | 'ping', params: Record<string, string> = {}) {
   const res = await fetch(`${API}api/${route}?${new URLSearchParams({ room, sid, ...params })}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`wall ${route}: HTTP ${res.status}`);
