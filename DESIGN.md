@@ -159,6 +159,7 @@ Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [
 | Stand map pan / zoom | `@use-gesture/react` 1:1 drag/pinch + Motion `animate` spring | `stiffness: 320, damping: 28` |
 | Stand route drawer | `vaul` non-modal bottom sheet (`196px` / `388px` snap points) | Native Vaul cubic-bezier + drag physics |
 | Toast feedback | Motion `AnimatePresence` fade + `12 px` rise | `180 ms` in, `1.8 s` hold, `240 ms` out |
+| Touch wall feedback | The same toast, only when opened from the wall's QR code: *On the wall in zone 03* after every pick, *All zones busy, you're next* while queued (then the zone when it arrives), *Can't reach the wall* when a tap fails. Zone numbers are two digits, exactly as on the wall's zone tags. Leaving the wall (**All**) shows nothing. | Answer from the Worker, usually `< 500 ms` |
 | Haptics | `navigator.vibrate` progressive enhancement via `tap()` | `8 ms` tick (`select`), `[12,30,18]` (`success`) |
 
 All animations honour `prefers-reduced-motion: reduce`: route transitions become instant, smooth carousel scrolling switches to `auto`, and the `<canvas>` particle field renders a single crisp static frame with no continuous `requestAnimationFrame` loop.
@@ -181,7 +182,7 @@ All animations honour `prefers-reduced-motion: reduce`: route transitions become
 - **Keyboard & focus**: `:focus-visible` renders a `2 px solid #FFFFFF` outline (`> 18:1` contrast on dark surfaces). The search input illuminates its full container border (`focus-within:border-paper`).
 - **Colour independence (WCAG 1.4.1)**: Active carousel dots expand from `7 px` circles into `16 × 7 px` pills, active subcategories add a `2 px` bottom border, and completed route steps switch from numbers to check icons.
 - **Contrast**: Body copy (`#E8ECEF` on `#0A0A0C`) exceeds `16:1`; secondary `muted` copy exceeds `7:1`.
-- **Screen readers**: Live `role="status" aria-live="polite"` regions announce Scan & Pin toasts and settled carousel slide changes.
+- **Screen readers**: Live `role="status" aria-live="polite"` regions announce Scan & Pin and touch wall toasts and settled carousel slide changes.
 
 ---
 

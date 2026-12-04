@@ -1,6 +1,6 @@
 # Architect@Work — Mobile Web & QR Visitor App
 
-A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands.
+A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands. Opened from the QR code on the **A@W touch wall**, every subcategory or product they pick also forms in their own zone on that wall.
 
 | | |
 |---|---|
@@ -25,6 +25,18 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 | `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
 
+### The touch wall link
+
+The wall installation ([TouchWall](https://github.com/IanBakeland/TouchWall): 400 000 particles, touched through a LiDAR sensor) shows a QR code that opens this site as `https://ianbakeland.com/AAW_QR_Site/?room=<code>`. The room code ties the phone to that one wall. From then on:
+
+| Visitor action | On the wall |
+|---|---|
+| Taps a subcategory tag on Home, or a subcategory chip in the list | That subcategory's innovations gather in the visitor's zone (one of six) |
+| Opens an innovation | That product forms sharply in the zone |
+| Picks a product group only, or **All** | The visitor leaves the wall and frees the zone (a zone always shows one subcategory) |
+
+A short toast confirms each step: *On the wall in zone 03*, *All zones busy, you're next* (the site asks again every 3 s), or *Can't reach the wall*. Opened without a room (a typed URL, a shared link), the site works exactly as before and sends nothing.
+
 ---
 
 ## 2. Technology stack
@@ -42,13 +54,13 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 | **Graphics** | HTML5 `<canvas>` + inline `<svg>` | `<canvas>` renders 1,424 drifting particles without DOM overhead; `<svg>` keeps icons and the 3D/2D venue map razor-sharp at any zoom. |
 | **Data Pipeline** | Python 3 + `openpyxl` | Converts the client's Excel export (`data/source/innovations.xlsx`) into static JSON (`src/data/innovations.json`) at build time. |
 
-*External services & hardware*: Product photography is loaded over HTTPS from `exhibitorgate.com`. Target hardware is any modern smartphone browser (iOS Safari / Android Chrome), with progressive `navigator.vibrate` haptic feedback where supported.
+*External services & hardware*: Product photography is loaded over HTTPS from `exhibitorgate.com`. The touch wall link uses the wall project's existing **Cloudflare Worker** (`aw-materiaalmuur-phones`, plain `fetch` GETs, no SDK). Target hardware is any modern smartphone browser (iOS Safari / Android Chrome), with progressive `navigator.vibrate` haptic feedback where supported.
 
 ---
 
 ## 3. Architecture overview
 
-The codebase follows a clean, layered client architecture with zero runtime backend dependencies:
+The codebase follows a layered client architecture. Its only runtime backend is optional: the touch wall's phone server, used only when the site is opened from the wall's QR code.
 
 ```mermaid
 flowchart LR
@@ -61,6 +73,11 @@ flowchart LR
   VENUE --> PAGES
   COMP --> PAGES
   PAGES --> ROUTER["src/app.tsx\n(React Router + Motion transitions)"]
+  CSV["TouchWall public/photos/photos.csv"] -->|"npm run import-wall-ids"| IDS["src/data/wall-ids.json"]
+  IDS --> LINK["src/state/wall-link.ts"]
+  PAGES -->|"tag, chip, product"| LINK
+  LINK -->|"GET select / product / ping"| WORKER["Cloudflare Worker\n(TouchWall worker/index.js)"]
+  WORKER -->|"Server-Sent Events: zones"| WALL["Touch wall"]
 ```
 
 ### How the main systems communicate
@@ -69,7 +86,8 @@ flowchart LR
 2. **Pre-indexed data layer (`src/data/index.ts`)**: At startup, all 214 items are indexed once into JavaScript `Map` structures (`byId`, `atStand`, `categoryOf`, `subcategoriesOf`, EN/NL/FR category/subcategory labels, and lowercase EN/NL/FR search haystacks). Every runtime lookup runs in **O(1)** time.
 3. **Decoupled venue model (`src/data/venue.ts`)**: Computes the illustrative two-hall floor plan, pre-sorts booth blocks in isometric painter's order, and caches `standRouteInfo(stand)` results—completely separated from the `<svg>` renderer in `src/components/iso-map.tsx`.
 4. **Session state (`src/state/app-state.tsx`)**: A single `AppStateProvider` holds `lang`, `pinned`, `results` (for Previous/Next paging on detail), and `toast()`. Nothing is stored in `localStorage` so shared demo phones reset cleanly on reload.
-5. **Directional router (`src/app.tsx`)**: Tracks route depth (`Home 0 → List 1 → Detail 2 → Stand 3`) to coordinate vertical sheet slides (`Home ↔ List`), horizontal push/pop transitions (`List ↔ Detail ↔ Stand`), and idle-time prefetching of the lazy `StandFinderPage` chunk.
+5. **Touch wall link (`src/state/wall-link.ts`)**: The wall and the phones never talk directly. Both use the phone server of the wall project, a Cloudflare Worker with one Durable Object per room: phones send `GET api/select?g=`, `api/product?p=` and `api/ping` with the room and an anonymous session id, and the wall listens to a Server-Sent Events stream of the six zones. The wall knows products by their row in its photo library (subcategory 0–24, photo 0–212), so `src/data/wall-ids.json` maps this site's ids to the wall's (generated, see §5).
+6. **Directional router (`src/app.tsx`)**: Tracks route depth (`Home 0 → List 1 → Detail 2 → Stand 3`) to coordinate vertical sheet slides (`Home ↔ List`), horizontal push/pop transitions (`List ↔ Detail ↔ Stand`), and idle-time prefetching of the lazy `StandFinderPage` chunk.
 
 ---
 
@@ -92,7 +110,9 @@ flowchart LR
 │   ├── innovations.xlsx          # Source of truth for all Frankfurt 2026 product data
 │   └── brandbook-2024.pdf        # Brand guidelines (local only, git-ignored)
 ├── scripts/
-│   └── import-excel.py           # Excel → JSON importer
+│   ├── import-excel.py           # Excel → JSON importer
+│   ├── extract-palettes.py       # Wall photos → 8×8 colour grid per innovation (macOS sips)
+│   └── import-wall-ids.py        # Wall photos.csv → wall-ids.json (the wall's ids per innovation)
 └── src/
     ├── main.tsx                  # Application entry point
     ├── app.tsx                   # Router, .app-shell mobile frame, directional transitions
@@ -100,10 +120,13 @@ flowchart LR
     ├── theme.ts                  # Typed design tokens (colors, materialColors, mapColors, type)
     ├── data/
     │   ├── innovations.json      # Generated exhibition dataset (do not edit manually)
+    │   ├── particle-palettes.json # Generated photo colour grids for the particle fields
+    │   ├── wall-ids.json         # Generated: subcategory → wall group id, innovation → wall photo id
     │   ├── index.ts              # Types, O(1) lookup Maps, search(), edition metadata
     │   └── venue.ts              # Two-hall floor plan geometry & standRouteInfo()
     ├── state/
-    │   └── app-state.tsx         # AppStateProvider, toast, tap() haptics, QR-safe navigateBack()
+    │   ├── app-state.tsx         # AppStateProvider, toast, tap() haptics, QR-safe navigateBack()
+    │   └── wall-link.ts          # Touch wall link: room, session id, select / product / ping
     ├── components/
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
@@ -142,7 +165,7 @@ cd AAW_QR_Site
 npm install
 ```
 
-No `.env` configuration or API credentials are needed; `src/data/innovations.json` is pre-generated and committed.
+No `.env` configuration or API credentials are needed; `src/data/innovations.json` and `src/data/wall-ids.json` are pre-generated and committed. The touch wall's Worker address is public and set in `src/state/wall-link.ts`; set `VITE_PHONE_SERVER` (ending in `/`) to use another one.
 
 ### Re-importing Excel data (optional)
 
@@ -151,6 +174,14 @@ pip install openpyxl          # once
 # Replace data/source/innovations.xlsx, then run:
 npm run import-data
 ```
+
+### Re-importing the wall ids (after the Excel export or the wall's photos change)
+
+```bash
+npm run import-wall-ids     # reads ../TouchWall/public/photos/photos.csv, or pass another photos folder
+```
+
+The script matches every innovation to a wall photo on exhibitor + English title and **stops with a list of misses** instead of writing a partial file, so the site can never steer the wall to the wrong product. With the current export all 214 innovations and 25 subcategories match (`121-56` and `121-57` are the same product listed twice and share one photo).
 
 ---
 
@@ -165,6 +196,7 @@ npm run dev
 Open `http://localhost:5173` in your browser.
 - On **desktop**, the app renders inside a centered `430 px` mobile viewport frame so proportions and bottom sheets match a real smartphone.
 - To test on a **physical phone** on the same Wi-Fi network, run `npx vite --host` and scan/open the printed network URL on your phone.
+- To test the **touch wall link**: start the wall (`npm run dev:fake` in TouchWall), read its room code from the QR code (or `localStorage.aw_room` in the wall's tab), and open this site's printed URL with `?room=<code>` (Vite moves to `:5174` when the wall already uses `:5173`). Picks appear on the wall within a second.
 
 ---
 
@@ -186,6 +218,8 @@ npm run preview
 
 ### Deployment
 
+The live site is built and published by GitHub Actions (`.github/workflows/pages.yml`) on every push to `main`, at `https://ianbakeland.com/AAW_QR_Site/`. That is the address in the touch wall's QR code (`VITE_PHONE_PAGE` in TouchWall's `.env`), so a push changes what visitors get when they scan the wall.
+
 `dist/` is a pure static site ready for **Netlify**, **Cloudflare Pages**, **Vercel**, or any static web server:
 - Build command: `npm run build`
 - Publish directory: `dist`
@@ -203,6 +237,16 @@ npm run preview
 - **`@use-gesture/react` + `motion` for the venue map**: Standard browser scrolling conflicts with 2D map panning and pinching. Combining `touch-action: none` with `useGesture` (`onDrag`, `onPinch`, `onWheel`) and Motion `MotionValue`s gives lag-free multi-touch manipulation plus spring-animated zoom buttons.
 - **`vaul` for the Stand Finder route sheet**: Provides authentic iOS-style bottom-sheet drag physics with two snap points (`196px` collapsed, `388px` expanded) in non-modal mode (`modal={false}`) so visitors can pan/zoom the map while reading route steps.
 - **Rolldown chunk splitting + idle prefetch**: Splitting `innovations.json` (`480 KB`), `react-vendor` (`248 KB`), `motion` (`153 KB`), and lazy `stand-finder` (`122 KB`) shrinks the entry application bundle (`index.js`) from `1,050 KB` down to **`48 KB` (`17.4 KB` gzip)** while prefetching `stand-finder` during `requestIdleCallback` so `/stand/:stand` opens without delay.
+
+### Why the touch wall link works this way
+
+- **Reuse the wall's phone server instead of a new backend**: the wall project already runs a Cloudflare Worker for phones (zones, timeouts, the queue when all six zones are busy, input checks). This site speaks the same four-route protocol as the wall's original phone page, so nothing had to be deployed or changed on the server side, and both phone pages keep working side by side.
+- **Ids mapped at build time, not at runtime**: the site and the wall come from the same Excel export but number products differently. A generated 3 kB file is explicit, checked when it is made, and needs no extra request. Matching names in the browser would hide a mismatch until a visitor hit it.
+- **On taps, not on page loads**: the zone changes only when the visitor does something (tag, chip, opening a product). Going back to the list therefore never wipes the product they just formed.
+- **The newest tap wins**: answers can arrive out of order on mobile networks; an answer that a newer tap overtook is ignored.
+- **`sessionStorage` for the room and session id**: in-app navigation drops `?room=` from the URL and a reload must keep the visitor's zone, but a closed tab or a shared test phone must start clean, so the ids live per tab and never in `localStorage`.
+- **Toast instead of a permanent zone badge**: the existing toast already confirms actions; a permanent badge would compete with the Figma layout on four different screens.
+- **Limitation, no internet**: this site is on HTTPS (GitHub Pages) and cannot call a wall server on the venue's local network (browsers block it as mixed content). Without internet, TouchWall falls back to its own local phone page; see TouchWall's README §8.
 
 ### Content limitations & honest markers
 
@@ -229,8 +273,10 @@ npm run build       # Verifies full production build
 - `npm run build`: **0 bundler warnings** and verified chunk sizes.
 - `python3 -m py_compile scripts/import-excel.py`: Verified data import pipeline syntax.
 - Dataset edge-case check across all 214 items (including index-qualified slide keys for duplicate image URLs on item `94-195`).
+- **Touch wall link, end to end** (headless Chromium driven over the DevTools protocol, against the live Worker with a throwaway room, while listening to the same event stream the wall listens to): a Home tag sends `select` and the wall's stream shows that subcategory in zone 01; opening an innovation sends `product` with the right photo id; **All** frees the zone; with six other phones on the wall the toast says *All zones busy, you're next* and the zone (04) arrives about 6 s after one is freed (2.5 s fade + 3 s retry); the room survives a reload without `?room=`; without a room the site makes no request at all; 0 console errors.
 
 ### Known testing limitations
+- The wall link was checked against the wall's event stream, not by looking at the particles on a running wall (the wall code that turns that stream into zones did not change).
 - Automated live browser clicks via Chrome DevTools MCP could not run in this environment because Chrome remote debugging was not enabled locally; touch gestures (2-finger pinch, Vaul sheet drag, Safari address bar) should be verified directly in a browser or on a smartphone.
 
 ---

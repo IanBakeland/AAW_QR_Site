@@ -6,7 +6,7 @@ Central instruction guide for AI coding agents and human contributors working on
 
 ## 1. Project overview
 
-`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), save favourites via simulated Scan & Pin, and navigate to exhibitor stands.
+`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), save favourites via simulated Scan & Pin, and navigate to exhibitor stands. The QR code on the A@W touch wall ([TouchWall](https://github.com/IanBakeland/TouchWall)) opens this site with `?room=<code>`; then a picked subcategory or innovation also forms in the visitor's own zone on that wall (`src/state/wall-link.ts`).
 
 ### Non-negotiable rules (in priority order)
 
@@ -29,7 +29,8 @@ Central instruction guide for AI coding agents and human contributors working on
 | Map Gestures | `@use-gesture/react` | 1-finger drag, 2-finger pinch-to-zoom, and desktop wheel zoom |
 | Bottom Sheet | `vaul` | Non-modal 2-snap-point route drawer mounted inside `.app-shell` |
 | Particle Cloud | HTML5 `<canvas>` | Retina DPR-scaled 3-layer sine drift, zero DOM overhead |
-| Data Pipeline | Python 3 + `openpyxl` | `scripts/import-excel.py` compiles `.xlsx` → `src/data/innovations.json` |
+| Data Pipeline | Python 3 + `openpyxl` | `scripts/import-excel.py` compiles `.xlsx` → `src/data/innovations.json`; `scripts/import-wall-ids.py` builds `src/data/wall-ids.json` from the wall's `photos.csv` |
+| Touch wall link | `fetch` → TouchWall's Cloudflare Worker | `GET api/select|product|ping` with room + session id; the wall gets the zones over SSE. No SDK, no new backend |
 
 ---
 
@@ -43,6 +44,7 @@ npm run build        # Typecheck + build production bundle in dist/
 npm run preview      # Serve production dist/ locally
 npm run import-data  # Regenerate src/data/innovations.json from data/source/innovations.xlsx
 npm run import-palettes  # Regenerate src/data/particle-palettes.json from the wall project's photos (macOS sips)
+npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/public/photos/photos.csv (fails on any miss)
 ```
 
 ---
@@ -67,7 +69,8 @@ npm run import-palettes  # Regenerate src/data/particle-palettes.json from the w
 │   └── brandbook-2024.pdf        # Client brand guidelines (local only, git-ignored)
 ├── scripts/
 │   ├── import-excel.py           # Converts innovations.xlsx → src/data/innovations.json
-│   └── extract-palettes.py       # Wall photos → 8×8 colour grid per innovation (particle-palettes.json)
+│   ├── extract-palettes.py       # Wall photos → 8×8 colour grid per innovation (particle-palettes.json)
+│   └── import-wall-ids.py        # Wall photos.csv → wall-ids.json (the wall's group / photo id per item)
 └── src/
     ├── main.tsx                  # React root mount
     ├── app.tsx                   # BrowserRouter, .app-shell, AppStateProvider, AnimatedRoutes
@@ -76,10 +79,12 @@ npm run import-palettes  # Regenerate src/data/particle-palettes.json from the w
     ├── data/
     │   ├── innovations.json      # GENERATED — never edit by hand
     │   ├── particle-palettes.json # GENERATED — photo colour grids for WallField (lazy-loaded)
+    │   ├── wall-ids.json         # GENERATED — subcategory → wall group id, innovation → wall photo id
     │   ├── index.ts              # Types, O(1) lookup Maps, search haystacks, edition parser
     │   └── venue.ts              # Illustrative 2-hall floor plan, pre-sorted booths, standRouteInfo()
     ├── state/
-    │   └── app-state.tsx         # Session context (lang, pinned, results, toast), tap(), navigateBack()
+    │   ├── app-state.tsx         # Session context (lang, pinned, results, toast, wall), tap(), navigateBack()
+    │   └── wall-link.ts          # Touch wall link: room + session id, select / product / ping, queue retry
     ├── components/
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
@@ -106,6 +111,7 @@ npm run import-palettes  # Regenerate src/data/particle-palettes.json from the w
 | A data lookup or derived index | `src/data/index.ts` (keep lookups O(1) via module-load `Map`s) |
 | Venue geometry or routing | `src/data/venue.ts` |
 | Cross-page session state | `src/state/app-state.tsx` |
+| Something a visitor's pick should do on the touch wall | Call `wall.showSubcategory()` / `wall.showInnovation()` from `useAppState()` in the event handler (not on page load) |
 | A colour, spacing, or type token | Both `src/theme.ts` and `@theme` in `src/index.css`, and document in `DESIGN.md` |
 
 ---
@@ -131,12 +137,15 @@ npm run import-palettes  # Regenerate src/data/particle-palettes.json from the w
 ## 6. Important technical constraints & decisions to respect
 
 1. **Content integrity**: Do not edit `src/data/innovations.json` by hand, rewrite truncated titles, or invent exhibitor details. Modify `scripts/import-excel.py` or `data/source/innovations.xlsx` and run `npm run import-data`.
-2. **No client persistence**: Session state (`lang`, `pinned`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested.
+2. **No client persistence**: Session state (`lang`, `pinned`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested. The one exception is `wall-link.ts`: the wall's room code and an anonymous session id live in `sessionStorage` (per tab), because in-app navigation drops `?room=` and a reload must keep the visitor's zone.
 3. **Vaul drawer snap math**: `vaul` computes pixel `snapPoints` against `container.clientHeight` (`translate3d(0, containerHeight - snapPx, 0)`). Keep `Drawer.Content` at `h-full` with its inner wrapper sized to the active snap height (`EXPANDED_SNAP` / `COLLAPSED_SNAP`), and always pass `container={portalContainer}` so the drawer stays inside `.app-shell` on desktop screens.
 4. **Canvas over SVG for particles**: `HomeField` and `WallField` are phone ports of the wall installation (ThreeToTouchDesigner `particles.wgsl`). Keep them on one HTML5 `<canvas>` with the wall's lit-sphere sprite drawn with normal (over) blending into one ImageData (`dot()`), noise baked into coarse `NoiseGrid`s per frame, a `visibilitychange` pause and `prefers-reduced-motion` still frame—no DOM/SVG particles, no WebGPU requirement.
 5. **Below-the-fold list performance**: Keep `.card-deferred` (`content-visibility: auto; contain-intrinsic-size: auto none auto 215px`) and `loading="lazy"` restricted to cards at `index >= 6`; keep `index === 0` eager with `fetchPriority="high"`.
 
 ---
+
+6. **Touch wall protocol belongs to TouchWall**: the routes, the `{ slot, group, product }` answer, the room pattern (`^[A-Za-z0-9_-]{8,64}$`) and the 30 s ping come from TouchWall's `server/hub.js`, `server/zoneSessions.js`, `worker/index.js` and `src/shared/config.js`. Change them there first; never send anything the Worker does not validate. Do not deploy or change the Worker from this repo (it is shared with ThreeToTouchDesigner).
+7. **Wall ids are generated, never hand-edited**: rerun `npm run import-wall-ids` when the Excel export or the wall's photos change. Wall calls happen on taps only, so Back never wipes a visitor's zone; answers overtaken by a newer tap are ignored.
 
 ## 7. Quality checklist (Definition of Done)
 
@@ -144,7 +153,8 @@ Before considering any task complete:
 
 1. `npm run check` passes with **0 TypeScript errors and 0 ESLint errors/warnings**.
 2. `npm run build` succeeds cleanly with no bundle size warnings.
-3. All new colours, typography sizes, and spacing reference `src/theme.ts` / `@theme` tokens.
-4. Any illustrative/non-source UI uses `<ExampleBadge>` or `<Placeholder>`.
-5. Commits are small, atomic, and follow Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`).
-6. Never commit `data/source/brandbook-2024.pdf`, `.env*`, `node_modules/`, or `dist/`.
+3. If a change touches the wall link or the pages that call it: open the site with `?room=` next to a running wall (TouchWall `npm run dev:fake`) and check that tags, chips and products reach the wall.
+4. All new colours, typography sizes, and spacing reference `src/theme.ts` / `@theme` tokens.
+5. Any illustrative/non-source UI uses `<ExampleBadge>` or `<Placeholder>`.
+6. Commits are small, atomic, and follow Conventional Commits (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `chore:`).
+7. Never commit `data/source/brandbook-2024.pdf`, `.env*`, `node_modules/`, or `dist/`.
