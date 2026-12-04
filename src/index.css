@@ -78,6 +78,44 @@ body {
   }
 }
 
+/*
+ * EXPERIMENT (?edge=1, Home only, toggled by home.tsx): particles behind Safari 26's status bar and
+ * toolbar. Safari only draws content behind its bars when the document itself scrolls, so the page
+ * becomes --edge-top taller and is scrolled by that much: the app shell sits exactly in the
+ * viewport, the space above it lies behind the status bar. The particle canvas bleeds up into that
+ * space and down behind the floating toolbar. Swiping is blocked so the page cannot move.
+ * Values from https://1ar.io/updates/safari-26-liquid-glass-web/ (tested there on real iPhones,
+ * not here). Remove this block and EDGE_EXPERIMENT in home.tsx if it does not hold up on iPhones.
+ */
+html.edge {
+  --edge-top: 62px;
+  --edge-bottom: 136px;
+  height: auto;
+  min-height: 100%;
+  overflow-y: scroll;
+}
+html.edge body {
+  height: auto;
+  min-height: calc(100dvh + var(--edge-top));
+  overflow: visible;
+}
+html.edge #root {
+  height: auto;
+  margin-top: var(--edge-top);
+}
+html.edge .app-shell,
+html.edge .edge-stage {
+  overflow: visible;
+}
+html.edge .edge-stage {
+  touch-action: none;
+}
+/* a canvas does not stretch between top and bottom like a div: give it the height outright */
+html.edge .edge-bleed {
+  top: calc(-1 * var(--edge-top));
+  height: calc(100% + var(--edge-top) + var(--edge-bottom));
+}
+
 /* Mobile-first app frame: full screen on phones, crisp 430px phone viewport on desktop */
 .app-shell {
   position: relative;

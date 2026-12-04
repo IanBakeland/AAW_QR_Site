@@ -81,6 +81,10 @@ function linePoints(sx: number, sy: number, k: number, lean: (tag: number) => [n
 
 const noLean = (): [number, number] => [0, 0];
 
+// EXPERIMENT: ?edge=1 lets the particles run behind Safari's bars (see html.edge in index.css).
+// Read once per page load, so it survives in-app navigation back to Home.
+const EDGE_EXPERIMENT = new URLSearchParams(window.location.search).get('edge') === '1';
+
 // The welcome step shows once per page load, only when the site was opened from the wall's QR code.
 let welcomed = false;
 
@@ -157,6 +161,25 @@ export function HomePage() {
     };
   }, [stage.width, sx, sy, k]);
 
+  // EXPERIMENT (?edge=1): while Home is shown, the document scrolls by --edge-top so Safari draws
+  // the page behind its bars; leaving Home restores the locked page for every other screen.
+  useEffect(() => {
+    if (!EDGE_EXPERIMENT) return;
+    const root = document.documentElement;
+    root.classList.add('edge');
+    const settle = () => {
+      const top = parseFloat(getComputedStyle(root).getPropertyValue('--edge-top')) || 0;
+      if (Math.abs(window.scrollY - top) > 1) window.scrollTo({ top, left: 0, behavior: 'instant' });
+    };
+    settle();
+    window.addEventListener('resize', settle);
+    return () => {
+      window.removeEventListener('resize', settle);
+      root.classList.remove('edge');
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    };
+  }, []);
+
   // A tag is a filter: its photos gather into a formation at the tag (like a phone zone on the wall).
   const pulseAt = (sub: string, el: HTMLElement) =>
     setPulse((prev) => ({
@@ -186,7 +209,7 @@ export function HomePage() {
   return (
     <main
       ref={stageRef}
-      className="relative h-full w-full overflow-hidden bg-bg select-none"
+      className="edge-stage relative h-full w-full overflow-hidden bg-bg select-none"
       // the lean freezes under a finger; iOS asks for the motion sensor on a tap beside the tags
       onPointerDown={() => holdTilt(true)}
       onClick={(e) => {

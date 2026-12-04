@@ -451,7 +451,7 @@ export const HomeField = memo(function HomeField({ pulse }: { pulse: HomePulse }
       const z = st.zone;
       z.photos = p.ids.map((id) => lib!.index.get(id)).filter((v): v is number => v !== undefined);
       z.x = p.x;
-      z.y = p.y;
+      z.y = p.y - canvas.offsetTop; // pulse is in page px; the canvas may bleed above the page (?edge=1)
       z.r = (W / DESIGN_W) * 75;
       z.start = st.t;
       z.seed = Math.floor(Math.random() * 1e6);
@@ -485,7 +485,7 @@ export const HomeField = memo(function HomeField({ pulse }: { pulse: HomePulse }
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full opacity-0 mix-blend-lighten transition-opacity duration-1000"
+      className="edge-bleed pointer-events-none absolute inset-0 h-full w-full opacity-0 mix-blend-lighten transition-opacity duration-1000"
     />
   );
 });
