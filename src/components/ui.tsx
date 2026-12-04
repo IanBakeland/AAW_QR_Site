@@ -337,24 +337,41 @@ export function PinGlyph({ size = 25, color = colors.text }: { size?: number; co
  * Positioned by the caller (overlaid on photography on the detail page, in flow on the overview).
  */
 /** Overlay header: back chevrons on the left, the A@W wordmark in the middle always leads home (the material-group filters). */
-export function BrandHeader({ onBack, backLabel, homeLabel }: { onBack: () => void; backLabel: string; homeLabel: string }) {
+export function BrandHeader({
+  onBack,
+  backLabel,
+  homeLabel,
+  dark = false,
+}: {
+  onBack: () => void;
+  backLabel: string;
+  homeLabel: string;
+  /** Black marks, for a light photo behind the header. */
+  dark?: boolean;
+}) {
+  // A page may set --brand-shrink (0..1) on an ancestor to shrink the marks, e.g. in a stuck bar.
+  const shadow = dark ? 'rgba(255,255,255,0.25)' : 'rgba(10,10,12,0.35)';
   return (
-    <div className="pointer-events-none relative flex h-[46px] items-center justify-center">
+    <div
+      className="pointer-events-none relative flex h-[46px] items-center justify-center transition-colors duration-300"
+      style={{ color: dark ? colors.ink : colors.text }}
+    >
       <button
         type="button"
         aria-label={backLabel}
         onClick={onBack}
-        className="pointer-events-auto absolute top-1/2 left-[44px] inline-flex h-[44px] min-w-[64px] -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 transition-opacity duration-100 hover:opacity-85 active:opacity-60"
-        style={{ filter: 'drop-shadow(0 1px 6px rgba(10,10,12,0.35))' }}
+        className="pointer-events-auto absolute top-1/2 left-[44px] inline-flex h-[44px] min-w-[64px] -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 text-inherit transition-opacity duration-100 hover:opacity-85 active:opacity-60"
+        style={{ filter: `drop-shadow(0 1px 6px ${shadow})`, scale: 'calc(1 - 0.2 * var(--brand-shrink, 0))' }}
       >
-        <BackChevrons />
+        <BackChevrons color="currentColor" />
       </button>
       <Link
         to="/"
         aria-label={homeLabel}
         className="pointer-events-auto inline-flex min-h-[44px] items-center px-2 no-underline transition-opacity duration-100 hover:opacity-85 active:opacity-60"
+        style={{ scale: 'calc(1 - 0.35 * var(--brand-shrink, 0))' }}
       >
-        <AppText variant="wordmark" className="select-none" style={{ textShadow: '0 1px 10px rgba(10,10,12,0.3)' }}>
+        <AppText variant="wordmark" color="inherit" className="select-none" style={{ textShadow: `0 1px 10px ${shadow}` }}>
           A@W
         </AppText>
       </Link>

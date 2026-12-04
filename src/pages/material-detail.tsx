@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ImageCarousel } from '@/components/image-carousel';
@@ -13,6 +13,32 @@ import { colors } from '@/theme';
  * `px(n)` turns a Figma x/y value into the matching `cqw` length.
  */
 const px = (n: number) => `${((n / 440) * 100).toFixed(3)}cqw`;
+
+/**
+ * Photos light behind the header (mostly white): there the «« and A@W turn black. Judged from the
+ * 8 x 8 colour grid of each innovation's photo (particle-palettes.json, also used by the particles;
+ * the image host sends no CORS headers, so the site cannot read the photo's pixels itself): mean
+ * linear luminance of the cells under the header (rows 2-3, columns 2-6) above LIGHT.
+ * ponytail: only the first photo has a grid (the wall's copy); other slides keep white marks.
+ * Per-slide grids need scripts/extract-palettes.py to sample every image.
+ */
+const LIGHT = 0.4; // linear luminance 0..1; from about here white marks become hard to read
+let lightPhotos: Promise<Set<string>> | undefined;
+const loadLightPhotos = () =>
+  (lightPhotos ??= import('@/data/particle-palettes.json').then(({ default: grids }) => {
+    const channel = (hex: string, i: number) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (hex: string) => 0.2126 * channel(hex, 0) + 0.7152 * channel(hex, 2) + 0.0722 * channel(hex, 4);
+    const light = new Set<string>();
+    for (const [id, grid] of Object.entries(grids as Record<string, string>)) {
+      let sum = 0;
+      for (const row of [1, 2]) for (let col = 1; col <= 5; col++) sum += lum(grid.slice((row * 8 + col) * 6, (row * 8 + col) * 6 + 6));
+      if (sum / 10 > LIGHT) light.add(id);
+    }
+    return light;
+  }));
 
 export function MaterialDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -53,6 +79,16 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   // Opening an innovation forms it in the visitor's zone on the touch wall.
   useEffect(() => wall.showInnovation(item.id), [wall, item.id]);
 
+  const [slide, setSlide] = useState(0);
+  const [lightFirst, setLightFirst] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadLightPhotos().then((light) => live && setLightFirst(light.has(item.id)), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [item.id]);
+
   const goBack = () => {
     tap();
     navigateBack(navigate, '/materials');
@@ -68,6 +104,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
           height={`calc(${px(421)} + var(--edge-top, 0px))`}
           lang={lang}
           dotsBottom={`calc(${px(421 - 268.5)} - 6px)`}
+          onSlide={setSlide}
         />
       </div>
 
@@ -83,7 +120,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
       />
 
       <div className="absolute inset-x-0 z-30" style={{ top: 'max(52px, calc(var(--safe-top) + 12px))' }}>
-        <BrandHeader onBack={goBack} backLabel={t.back} homeLabel={t.toHome} />
+        <BrandHeader onBack={goBack} backLabel={t.back} homeLabel={t.toHome} dark={lightFirst && slide === 0} />
       </div>
 
       <FindAtLink item={item} label={t.findAt} ariaLabel={t.findAtStand(item.stand)} />

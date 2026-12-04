@@ -11,6 +11,8 @@ type Props = {
   lang: Lang;
   /** Distance (px) from the bottom of the carousel to the slide indicators. */
   dotsBottom?: number | string;
+  /** Called with the index of the slide in view. */
+  onSlide?: (index: number) => void;
 };
 
 /**
@@ -19,7 +21,7 @@ type Props = {
  * - Slide markers are the Figma "final designs" diamonds: active is white and slightly larger so state never relies on colour alone (WCAG 1.4.1).
  * - Settles via native `scrollend` with a debounced `scroll` fallback, announcing slide changes politely to assistive tech.
  */
-export function ImageCarousel({ images, title, height, lang, dotsBottom = 12 }: Props) {
+export function ImageCarousel({ images, title, height, lang, dotsBottom = 12, onSlide }: Props) {
   const t = UI_COPY[lang];
   const tRef = useRef(t);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -32,6 +34,8 @@ export function ImageCarousel({ images, title, height, lang, dotsBottom = 12 }: 
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+
+  useEffect(() => onSlide?.(active), [active, onSlide]);
 
   useEffect(() => {
     const track = trackRef.current;
