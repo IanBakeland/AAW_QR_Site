@@ -59,12 +59,13 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   };
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-bg" style={{ containerType: 'inline-size' }}>
-      <div className="absolute inset-x-0 top-0 z-0">
+    <main className="edge-stage relative h-full w-full overflow-hidden bg-bg" style={{ containerType: 'inline-size' }}>
+      {/* on phones the photo runs up behind Safari's status bar (--edge-top is 0 elsewhere) */}
+      <div className="absolute inset-x-0 z-0" style={{ top: 'calc(-1 * var(--edge-top, 0px))' }}>
         <ImageCarousel
           images={item.images}
           title={item.title[lang]}
-          height={px(421)}
+          height={`calc(${px(421)} + var(--edge-top, 0px))`}
           lang={lang}
           dotsBottom={`calc(${px(421 - 268.5)} - 6px)`}
         />

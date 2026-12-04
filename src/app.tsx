@@ -151,6 +151,33 @@ export function App() {
     };
   }, []);
 
+  // Edge to edge on phones (html.edge in index.css): the document scrolls by --edge-top so Safari
+  // draws the site behind its bars, and is put back whenever something moves it (a tap on the
+  // status bar scrolls to the top, a resize changes the layout).
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 519px) and (pointer: coarse)').matches) return;
+    const root = document.documentElement;
+    root.classList.add('edge');
+    let timer = 0;
+    const settle = () => {
+      const top = parseFloat(getComputedStyle(root).getPropertyValue('--edge-top')) || 0;
+      if (Math.abs(window.scrollY - top) > 1) window.scrollTo({ top, left: 0, behavior: 'instant' });
+    };
+    const later = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(settle, 150);
+    };
+    settle();
+    window.addEventListener('resize', settle);
+    window.addEventListener('scroll', later, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', settle);
+      window.removeEventListener('scroll', later);
+      root.classList.remove('edge');
+    };
+  }, []);
+
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <div className="app-shell">

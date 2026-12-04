@@ -162,7 +162,7 @@ export function StandFinderPage() {
   return (
     <main
       ref={pageRef}
-      className="relative flex h-full w-full flex-col overflow-hidden bg-bg"
+      className="edge-stage relative flex h-full w-full flex-col overflow-hidden bg-bg"
     >
       {/* Same header and type hierarchy as the overview: «« / A@W, exhibitor, big heading */}
       <header className="relative shrink-0 pb-3" style={{ paddingTop: 'max(52px, calc(var(--safe-top) + 12px))' }}>
@@ -301,7 +301,7 @@ export function StandFinderPage() {
                 while this inner wrapper matches the active snap height. */}
             <Drawer.Content
               aria-label={t.routeToStand(stand)}
-              className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col bg-ink px-3 pt-2 focus:outline-none"
+              className="edge-under absolute inset-x-0 bottom-0 z-20 flex h-full flex-col bg-ink px-3 pt-2 focus:outline-none"
             >
               <div
                 className="flex flex-col"

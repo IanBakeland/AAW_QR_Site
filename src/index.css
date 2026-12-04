@@ -79,13 +79,13 @@ body {
 }
 
 /*
- * EXPERIMENT (?edge=1, Home only, toggled by home.tsx): particles behind Safari 26's status bar and
- * toolbar. Safari only draws content behind its bars when the document itself scrolls, so the page
- * becomes --edge-top taller and is scrolled by that much: the app shell sits exactly in the
- * viewport, the space above it lies behind the status bar. The particle canvas bleeds up into that
- * space and down behind the floating toolbar. Swiping is blocked so the page cannot move.
- * Values from https://1ar.io/updates/safari-26-liquid-glass-web/ (tested there on real iPhones,
- * not here). Remove this block and EDGE_EXPERIMENT in home.tsx if it does not hold up on iPhones.
+ * Edge to edge on phones (html.edge, set in app.tsx): the site shows behind Safari 26's status bar
+ * and toolbar. Safari only draws a page behind its bars when the document itself scrolls, so the
+ * document is --edge-top taller and scrolled by that much: the app shell sits exactly between the
+ * bars, the space above it lies behind the status bar. Each page lets something run on behind the
+ * bars (classes below). The document must not move: pages block swipes (edge-stage) and their own
+ * scrollers do not hand a swipe on to it (overscroll contain); app.tsx scrolls it back if it drifts.
+ * Values from https://1ar.io/updates/safari-26-liquid-glass-web/, confirmed on an iPhone on Home.
  */
 html.edge {
   --edge-top: 62px;
@@ -103,6 +103,7 @@ html.edge #root {
   height: auto;
   margin-top: var(--edge-top);
 }
+/* a page's <main>: may draw past the shell, and swiping it never moves the document */
 html.edge .app-shell,
 html.edge .edge-stage {
   overflow: visible;
@@ -110,10 +111,24 @@ html.edge .edge-stage {
 html.edge .edge-stage {
   touch-action: none;
 }
+html.edge .edge-stage * {
+  overscroll-behavior: contain;
+}
 /* a canvas does not stretch between top and bottom like a div: give it the height outright */
 html.edge .edge-bleed {
   top: calc(-1 * var(--edge-top));
   height: calc(100% + var(--edge-top) + var(--edge-bottom));
+}
+/* a page scroller: extends behind both bars, padded so its content rests where it did */
+html.edge .edge-scroll {
+  margin-top: calc(-1 * var(--edge-top));
+  height: calc(100% + var(--edge-top) + var(--edge-bottom));
+  padding-top: var(--edge-top);
+  padding-bottom: var(--edge-bottom);
+}
+/* an element at the bottom: its colour continues behind the toolbar */
+html.edge .edge-under {
+  box-shadow: 0 var(--edge-bottom) 0 0 var(--color-ink);
 }
 
 /* Mobile-first app frame: full screen on phones, crisp 430px phone viewport on desktop */

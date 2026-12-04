@@ -90,8 +90,9 @@ export function MaterialListPage() {
   }, [cat, sub]);
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-bg">
-      <div className="h-full w-full overflow-x-hidden overflow-y-auto overscroll-y-contain">
+    <main className="edge-stage relative h-full w-full overflow-hidden bg-bg">
+      {/* edge-scroll: on phones the list scrolls on behind Safari's bars */}
+      <div className="edge-scroll h-full w-full overflow-x-hidden overflow-y-auto overscroll-y-contain">
         <div
           className="relative"
           style={{ containerType: 'inline-size', paddingBottom: `calc(var(--safe-bottom) + ${space.xxxl}px)` }}

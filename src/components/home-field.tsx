@@ -451,7 +451,7 @@ export const HomeField = memo(function HomeField({ pulse }: { pulse: HomePulse }
       const z = st.zone;
       z.photos = p.ids.map((id) => lib!.index.get(id)).filter((v): v is number => v !== undefined);
       z.x = p.x;
-      z.y = p.y - canvas.offsetTop; // pulse is in page px; the canvas may bleed above the page (?edge=1)
+      z.y = p.y - canvas.offsetTop; // pulse is in page px; the canvas may bleed above the page (html.edge)
       z.r = (W / DESIGN_W) * 75;
       z.start = st.t;
       z.seed = Math.floor(Math.random() * 1e6);
