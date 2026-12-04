@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "check": "tsc --noEmit && eslint .",
     "import-data": "python3 scripts/import-excel.py",
-    "import-palettes": "python3 scripts/extract-palettes.py"
+    "import-palettes": "python3 scripts/extract-palettes.py",
+    "import-wall-ids": "python3 scripts/import-wall-ids.py"
   },
   "dependencies": {
     "@use-gesture/react": "^10.3.1",
