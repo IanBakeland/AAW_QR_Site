@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ImageCarousel } from '@/components/image-carousel';
@@ -44,10 +45,13 @@ export function MaterialDetailPage() {
  */
 function MaterialDetailView({ item }: { item: Innovation }) {
   const navigate = useNavigate();
-  const { lang, setLang, pinned, togglePin } = useAppState();
+  const { lang, setLang, pinned, togglePin, wall } = useAppState();
   const t = UI_COPY[lang];
   const isPinned = pinned.has(item.id);
   const more = atStand(item.stand).filter((i) => i.id !== item.id);
+
+  // Opening an innovation forms it in the visitor's zone on the touch wall.
+  useEffect(() => wall.showInnovation(item.id), [wall, item.id]);
 
   const goBack = () => {
     tap();

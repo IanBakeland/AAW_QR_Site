@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { HomeField, type HomePulse } from '@/components/home-field';
 import { countBy, innovations, UI_COPY } from '@/data';
-import { tap } from '@/state/app-state';
+import { tap, useAppState } from '@/state/app-state';
 import { colors, type } from '@/theme';
 
 /**
@@ -64,6 +64,7 @@ const PULSE_TO_NAVIGATE_MS = 1100;
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { wall } = useAppState();
   const [pulse, setPulse] = useState<HomePulse>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
@@ -105,6 +106,7 @@ export function HomePage() {
 
   const openSub = (e: MouseEvent<HTMLAnchorElement>, sub: string) => {
     tap();
+    wall.showSubcategory(sub);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // new tab / window and reduced motion: plain link behaviour
     if (reduced || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

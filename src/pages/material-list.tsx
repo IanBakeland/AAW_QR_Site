@@ -23,7 +23,7 @@ export function MaterialListPage() {
   const initialSub = searchParams.get('sub') ?? undefined;
   const initialCat = initialSub ? categoryOfSub(initialSub)?.key : undefined;
 
-  const { lang, setResults } = useAppState();
+  const { lang, setResults, wall } = useAppState();
   const t = UI_COPY[lang];
   const [cat, setCat] = useState<string | undefined>(initialCat);
   const [sub, setSub] = useState<string | undefined>(initialSub);
@@ -44,15 +44,20 @@ export function MaterialListPage() {
     setResults(data.map((i) => i.id));
   }, [data, setResults]);
 
+  // The visitor's zone on the touch wall follows the subcategory filter. A product group alone
+  // has no zone on the wall (zones show one subcategory), so picking one leaves the wall.
   const pickCat = (key?: string) => {
     tap();
     setCat(key);
     setSub(undefined);
+    wall.showSubcategory(undefined);
   };
 
   const pickSub = (name: string) => {
     tap();
-    setSub(sub === name ? undefined : name);
+    const next = sub === name ? undefined : name;
+    setSub(next);
+    wall.showSubcategory(next);
   };
 
   const pickCatRef = useRef(pickCat);
