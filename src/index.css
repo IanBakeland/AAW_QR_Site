@@ -119,12 +119,23 @@ html.edge .edge-bleed {
   top: calc(-1 * var(--edge-top));
   height: calc(100% + var(--edge-top) + var(--edge-bottom));
 }
-/* a page scroller: extends behind both bars, padded so its content rests where it did */
+/*
+ * a page scroller: extends behind both bars, with spacers so its content rests where it did.
+ * Spacers, not padding: browsers disagree on whether sticky children stick to a scroller's padding
+ * edge or its content edge; with spacers the scrollport edge is the only edge.
+ */
 html.edge .edge-scroll {
   margin-top: calc(-1 * var(--edge-top));
   height: calc(100% + var(--edge-top) + var(--edge-bottom));
-  padding-top: var(--edge-top);
-  padding-bottom: var(--edge-bottom);
+}
+html.edge .edge-scroll::before,
+html.edge .edge-scroll::after {
+  content: '';
+  display: block;
+  height: var(--edge-top);
+}
+html.edge .edge-scroll::after {
+  height: var(--edge-bottom);
 }
 /* an element at the bottom: its colour continues behind the toolbar */
 html.edge .edge-under {

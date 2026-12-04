@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type UIEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router';
 
@@ -9,11 +9,20 @@ import { categories, categoryOfSub, innovations, localizedCategory, localizedSub
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors, space } from '@/theme';
 
+// The «« / A@W bar: at rest its row sits BAR_TOP from the top (clear of a notch); stuck, BAR px stay
+// in view: 10 px above the 46 px row.
+const BAR_TOP = 'max(52px, calc(var(--safe-top) + 12px))';
+const BAR_REST = `(${BAR_TOP} + 46px)`;
+const BAR = 56;
+
 /**
  * Product overview + filter (Figma "final designs", Frames 55 / 56):
  * «« / A@W header, "Innovations" heading, one horizontal filter line (white = selected, outline = idle):
  * "All", the picked group and subcategory, the group's other subcategories, the other groups; then the cards.
- * Everything lives in one scroll container so the header field scrolls away with the heading.
+ * Everything lives in one scroll container so the header field scrolls away with the heading. The
+ * «« / A@W bar and the filter line stick: the bar first scrolls up by its top margin, shrinking its
+ * marks (--brand-shrink) and fading in a backdrop, then stays, with the filter line right under it.
+ * Sticky offsets add --edge-top, the part of the scroller behind Safari's status bar (index.css).
  * The header band is a live port of the material wall (WallField): forms coloured by the real
  * product photos; picking a filter recolours it with that selection and gathers a formation.
  */
@@ -83,6 +92,15 @@ export function MaterialListPage() {
     return [...picked, ...subs.filter((c) => !c.selected), ...groups.filter((c) => !c.selected)];
   }, [cat, sub, lang]);
 
+  // The bar shrinks over the distance it scrolls before it sticks (its top margin, BAR_REST - BAR).
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const p = Math.min(1, e.currentTarget.scrollTop / Math.max(1, bar.offsetHeight - BAR));
+    bar.style.setProperty('--brand-shrink', p.toFixed(3));
+  };
+
   // the picked filters sit right after "All": bring the line back to its start when they change
   const rowRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -92,28 +110,47 @@ export function MaterialListPage() {
   return (
     <main className="edge-stage relative h-full w-full overflow-hidden bg-bg">
       {/* edge-scroll: on phones the list scrolls on behind Safari's bars */}
-      <div className="edge-scroll h-full w-full overflow-x-hidden overflow-y-auto overscroll-y-contain">
+      <div className="edge-scroll h-full w-full overflow-x-hidden overflow-y-auto overscroll-y-contain" onScroll={onScroll}>
         <div
           className="relative"
           style={{ containerType: 'inline-size', paddingBottom: `calc(var(--safe-bottom) + ${space.xxxl}px)` }}
         >
 
-          <header className="relative">
+          {/* «« / A@W: sticks with BAR px left in view; the band below slides under it */}
+          <div
+            ref={barRef}
+            className="pointer-events-none sticky z-30"
+            style={{ top: `calc(var(--edge-top, 0px) + ${BAR}px - ${BAR_REST})`, paddingTop: BAR_TOP }}
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 bg-bg"
+              style={{ top: 'calc(-1 * var(--edge-top, 0px))', opacity: 'var(--brand-shrink, 0)' }}
+            />
+            <BrandHeader onBack={goUp} backLabel={t.backToOverview} homeLabel={t.toHome} />
+          </div>
+
+          <header className="relative" style={{ marginTop: `calc(-1 * ${BAR_REST})` }}>
             {/* Header band: the only place the filter flight may appear */}
-            <div className="relative" style={{ paddingTop: 'max(52px, calc(var(--safe-top) + 12px))' }}>
+            <div className="relative" style={{ paddingTop: `calc${BAR_REST}` }}>
               <WallField filter={fieldFilter} />
-              <BrandHeader onBack={goUp} backLabel={t.backToOverview} homeLabel={t.toHome} />
 
               <AppText as="h1" variant="hero" className="relative mt-[76px] px-3">
                 {t.innovationsHeading}
               </AppText>
             </div>
+          </header>
 
+          {/* The filter line sticks right under the bar; cards fade out beneath it */}
+          <div
+            className="sticky z-20 bg-bg pt-2 pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']"
+            style={{ top: `calc(var(--edge-top, 0px) + ${BAR}px)`, marginTop: -1 }}
+          >
             <div
               ref={rowRef}
               role="region"
               aria-label={t.productGroupsRegion}
-              className="no-scrollbar mt-[7px] flex gap-2.5 overflow-x-auto px-3"
+              className="no-scrollbar flex gap-2.5 overflow-x-auto px-3"
             >
               <Chip label={t.allFilter} selected={!cat} onClick={() => pickCat()} />
               {chips.map((c) => (
@@ -122,9 +159,9 @@ export function MaterialListPage() {
                 </motion.div>
               ))}
             </div>
-          </header>
+          </div>
 
-          <section aria-label={t.innovationsListRegion} className="relative mt-[15px] pr-[13px] pl-3">
+          <section aria-label={t.innovationsListRegion} className="relative mt-[7px] pr-[13px] pl-3">
             {data.length > 0 ? (
               <div className="flex flex-col gap-2.5">
                 {data.map((item, index) => (
