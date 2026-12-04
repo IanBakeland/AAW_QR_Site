@@ -255,13 +255,20 @@ The live site is built and published by GitHub Actions (`.github/workflows/pages
 - **Never in the way of a tap**: the lean freezes while a finger is down. Safari only shows its motion-sensor prompt in response to a tap, never on page load, so the welcome step's button ("Enter the network") asks for it; a category tap never brings up a dialog. Without the welcome (a link without `?room=`), a tap beside the tags asks instead. Android Chrome sends data without a prompt.
 - **No React render per frame**: the transforms and the line are written to the DOM in one `requestAnimationFrame` loop; the particles read the same smoothed value inside their own loop.
 
-### Experiment: particles behind Safari's bars (`?edge=1`)
+### Edge to edge: the site behind Safari's bars
 
-On iPhone, Safari 26 shows a page behind its status bar (Dynamic Island) and its floating toolbar only when the whole document scrolls. This site is locked to the screen, so Safari fills both bars with a solid colour (the app's black since `fix(css)`). The experiment, **only active with `?edge=1` in the URL and only on Home**, makes the document 62 px taller, scrolls it by 62 px so the app sits exactly in the viewport, lets the particle canvas run 62 px up behind the status bar and 136 px down behind the toolbar, and blocks swiping. Leaving Home restores the normal locked page.
+On iPhone, Safari 26 shows a page behind its status bar (Dynamic Island) and its floating toolbar only when the whole document scrolls. This site is an app-like screen that is locked to the viewport, so on phones (narrow screen with a touch pointer) `app.tsx` sets `html.edge`: the document becomes 62 px taller and is scrolled by 62 px, so the app sits exactly between the bars, and each page lets something run on behind them (classes in `src/index.css`):
 
-- **Why a flag**: the technique comes from developers' tests on real iPhones ([1ar.io](https://1ar.io/updates/safari-26-liquid-glass-web/)), behaves differently across Safari 26.0 / 26.1 / 26.2, and could not be tested here without an iPhone. Visitors never get it by accident.
-- **How to test**: on an iPhone, open `https://ianbakeland.com/AAW_QR_Site/?room=<code>&edge=1`. Check that particles show behind both bars, that the page does not shift when swiping, and that the address bar does not jump.
-- **Then**: if it holds up, make it the default (drop the `EDGE_EXPERIMENT` check in `src/pages/home.tsx`); if not, delete the `html.edge` block in `src/index.css`, `EDGE_EXPERIMENT` and the `edge-stage` / `edge-bleed` classes.
+| Page | Behind the bars |
+|---|---|
+| Home | the particle canvas, up and down (`edge-bleed`) |
+| Material list | the list scrolls on underneath both bars (`edge-scroll`) |
+| Material detail | the photo runs up behind the status bar |
+| Stand finder | the route drawer's colour continues under the toolbar (`edge-under`) |
+
+- The document must not move: each page's `<main>` has `edge-stage` (no swipe on the document, scrollers keep their overscroll), and `app.tsx` scrolls the document back after a tap on the status bar or a resize.
+- The 62 / 136 px come from developers' tests on real iPhones ([1ar.io](https://1ar.io/updates/safari-26-liquid-glass-web/)); Home was confirmed on an iPhone as an experiment first. Safari 26 versions differ, so check a new iOS release on a phone.
+- Desktop browsers and wide screens are unchanged.
 
 ### Content limitations & honest markers
 
