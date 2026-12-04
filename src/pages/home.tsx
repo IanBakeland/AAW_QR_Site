@@ -1,107 +1,75 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 
-import { ParticleField } from '@/components/particle-field';
-import { AppText, Icon, LanguageSwitch, Logo } from '@/components/ui';
-import { categoryOfSub, countBy, edition, innovations, type Lang, localizedSub, UI_COPY } from '@/data';
-import { tap, useAppState } from '@/state/app-state';
-import { colors, materialColors, space } from '@/theme';
-
-/** Subcategory tags and their positions, taken 1:1 from the Figma "home" frame (402 × 874). */
-const TAGS: [string, number, number][] = [
-  ['Fixed lighting', 31, 162],
-  ['Façade and exterior cladding', 163, 184],
-  ['Soft Flooring', 67, 240],
-  ['Sanitary ware', 202, 262],
-  ['Interior layout/design', 43, 318],
-  ['Decorative panels', 206, 340],
-  ['Other Interior finishing', 83, 396],
-  ['Hard Flooring', 258, 435],
-  ['Partition walls and acoustic walls', 27, 474],
-  ['Other Building systems', 59, 530],
-  ['Interior joinery', 255, 552],
-  ['Ceilings', 39, 608],
-  ['Exterior joinery', 124, 630],
-  ['Wall coverings', 269, 608],
-  ['Roof covering', 152, 686],
-];
-const FRAME_TOP = 100;
-const FRAME_HEIGHT = 690;
-
-const subCounts = countBy((i) => i.subcategory.en);
-const colorOfSub = (sub: string) => categoryOfSub(sub)?.color ?? materialColors.sand;
-
-type PlacedTag = { sub: string; label: string; left: number; top: number; maxWidth: number };
+import { HomeField, type HomePulse } from '@/components/home-field';
+import { countBy, innovations, UI_COPY } from '@/data';
+import { tap } from '@/state/app-state';
+import { colors, type } from '@/theme';
 
 /**
- * Places tags from the 402×874 Figma coordinates while clamping right-edge overflow (e.g. longer NL/FR labels)
- * and nudging vertically when compact heights (such as iPhone SE) compress adjacent rows.
+ * Home, 1:1 the Figma "home" frame (Frame 58, 440 × 956): centred A@W wordmark and intro, the
+ * fifteen subcategory tags joined by one thin line, the wall cloud and three chevrons to the
+ * full list. English only, like the frame. Positions scale with the screen: x with the width,
+ * y with the height, sizes with the smaller of the two so rows never collide.
  */
-function placeTags(width: number, height: number, lang: Lang, compact: boolean): PlacedTag[] {
-  if (!width || !height) return [];
-  const sx = width / 402;
-  const sy = height / FRAME_HEIGHT;
-  const margin = space.md;
-  const tagH = compact ? 21 : 25;
-  const gapY = compact ? 3 : 4;
-  const charW = compact ? 6.3 : 6.9;
-  const chromeW = compact ? 26 : 30;
 
-  const items = TAGS.map(([sub, x, y]) => {
-    const label = localizedSub(sub, lang);
-    const estW = Math.min(width - margin * 2, chromeW + label.length * charW);
-    const left = Math.max(margin, Math.min(x * sx, width - margin - estW));
-    const top = Math.max(0, Math.min((y - FRAME_TOP) * sy, height - tagH));
-    return { sub, label, left, top, w: estW };
-  });
+const DESIGN_W = 440;
+const DESIGN_H = 956;
+const COPY = UI_COPY.en;
 
-  // Iterative 4-pass collision solver: Figma positions assume a fixed 402×874 English screen,
-  // so shorter phones (iPhone SE) or longer Dutch/French labels can cause tags to overlap.
-  // Each pass tries horizontal separation first to keep the staggered silhouette, then nudges vertically.
-  for (let pass = 0; pass < 4; pass++) {
-    for (let i = 0; i < items.length; i++) {
-      for (let j = i + 1; j < items.length; j++) {
-        const a = items[i];
-        const b = items[j];
-        const hOverlap = a.left < b.left + b.w + 6 && a.left + a.w + 6 > b.left;
-        if (!hOverlap) continue;
-        const [upper, lower] = a.top <= b.top ? [a, b] : [b, a];
-        const vDist = lower.top - upper.top;
-        if (vDist < tagH + gapY) {
-          if (a.w + b.w + margin * 2 + 8 <= width) {
-            const [leftItem, rightItem] = a.left <= b.left ? [a, b] : [b, a];
-            leftItem.left = Math.max(margin, rightItem.left - leftItem.w - 8);
-            rightItem.left = Math.min(width - margin - rightItem.w, leftItem.left + leftItem.w + 8);
-            if (leftItem.left + leftItem.w + 6 <= rightItem.left) continue;
-          }
-          const push = (tagH + gapY - vDist) / 2;
-          upper.top = Math.max(0, upper.top - push);
-          lower.top = Math.min(height - tagH, upper.top + tagH + gapY);
-          if (lower.top - upper.top < tagH + gapY) {
-            upper.top = Math.max(0, lower.top - tagH - gapY);
-          }
-        }
-      }
+/** Subcategory tags: [subcategory (source name), x, y, width, height] in frame px. */
+const TAGS: [string, number, number, number, number][] = [
+  ['Fixed lighting', 29, 204, 139, 43],
+  ['Façade and exterior cladding', 147, 245, 300, 41],
+  ['Soft Flooring', 37, 309, 150, 42],
+  ['Sanitary ware', 207.5, 326, 153, 39],
+  ['Interior layout/design', 20, 381, 232, 42],
+  ['Decorative panels', 225.5, 399, 192, 40],
+  ['Other Interior finishing', 28.5, 460, 243, 42],
+  ['Hard Flooring', 279.5, 494, 156, 38],
+  ['Partition walls and acoustic walls', -16, 537, 353, 42],
+  ['Interior joinery', 266, 593, 171, 36],
+  ['Other Building systems', 37, 612, 239, 42],
+  ['Ceilings', 58, 671, 103, 42],
+  ['Wall coverings', 262.5, 671.5, 166, 42],
+  ['Exterior joinery', 151.5, 712, 176, 43],
+  ['Roof covering', 148, 798, 157, 42],
+];
+
+/** The network line (Figma "Vector 24") in frame px. */
+const LINE: [number, number][] = [
+  [321.253, 22.499], [0.253, 0.499], [171.753, 101], [156.253, 156.499], [35.753, 101], [52.753, 235],
+  [296.753, 204], [327.253, 275], [208.753, 334.499], [54.753, 258], [26.753, 368.499], [363.753, 390],
+  [344.253, 470], [71.253, 445.499], [241.753, 516], [111.753, 556], [233.753, 579.499],
+].map(([x, y]) => [x + 55, y + 226]);
+
+/** Every line vertex pinned to its nearest tag, so the line follows the tags when they scale. */
+const ANCHORS = LINE.map(([x, y]) => {
+  let best = 0;
+  let bestD = Infinity;
+  TAGS.forEach(([, tx, ty, tw, th], k) => {
+    const d = Math.hypot(Math.max(tx - x, 0, x - tx - tw), Math.max(ty - y, 0, y - ty - th));
+    if (d < bestD) {
+      bestD = d;
+      best = k;
     }
-  }
+  });
+  return { tag: best, dx: x - TAGS[best][1], dy: y - TAGS[best][2] };
+});
 
-  return items.map(({ sub, label, left, top }) => ({
-    sub,
-    label,
-    left,
-    top,
-    maxWidth: Math.max(80, width - left - margin),
-  }));
-}
+const subCounts = countBy((i) => i.subcategory.en);
+const idsOfSub = (sub: string) => innovations.filter((i) => i.subcategory.en === sub).map((i) => i.id);
+// the filter event gathers at the tag and is sent up out of the screen (to the wall) before the overview opens
+const PULSE_TO_NAVIGATE_MS = 1100;
 
 export function HomePage() {
-  const { lang, setLang } = useAppState();
-  const t = UI_COPY[lang];
-  const stageRef = useRef<HTMLDivElement | null>(null);
+  const navigate = useNavigate();
+  const [pulse, setPulse] = useState<HomePulse>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 });
 
-  // Measure the actual flex stage rather than window.innerHeight so particles and tag coordinates
-  // stay aligned regardless of mobile browser toolbars, safe-area insets, or header/footer wrapping.
+  // Measure the page itself (not window.innerHeight) so tags, line and particles share one frame.
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -116,101 +84,106 @@ export function HomePage() {
     return () => ro.disconnect();
   }, []);
 
-  const compact = stage.height > 0 && stage.height < 560;
-  const placed = useMemo(
-    () => placeTags(stage.width, stage.height, lang, compact),
-    [stage.width, stage.height, lang, compact],
+  const sx = stage.width / DESIGN_W;
+  const sy = stage.height / DESIGN_H;
+  const k = Math.min(sx, sy);
+
+  const line = useMemo(
+    () =>
+      ANCHORS.map(({ tag, dx, dy }) => `${(TAGS[tag][1] * sx + dx * k).toFixed(1)},${(TAGS[tag][2] * sy + dy * k).toFixed(1)}`).join(' '),
+    [sx, sy, k],
   );
 
+  // A tag is a filter: its photos gather into a formation at the tag (like a phone zone on the wall).
+  const pulseAt = (sub: string, el: HTMLElement) =>
+    setPulse((prev) => ({
+      key: (prev?.key ?? 0) + 1,
+      x: el.offsetLeft + el.offsetWidth / 2,
+      y: el.offsetTop + el.offsetHeight / 2,
+      ids: idsOfSub(sub),
+    }));
+
+  const openSub = (e: MouseEvent<HTMLAnchorElement>, sub: string) => {
+    tap();
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // new tab / window and reduced motion: plain link behaviour
+    if (reduced || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    if (leaving) return;
+    setLeaving(sub);
+    pulseAt(sub, e.currentTarget);
+    window.setTimeout(() => navigate(`/materials?sub=${encodeURIComponent(sub)}`), PULSE_TO_NAVIGATE_MS);
+  };
+
+  const fs = (px: number) => `${(px * k).toFixed(2)}px`;
+
   return (
-    <main
-      className="flex h-full w-full flex-col bg-bg"
-      style={{
-        paddingTop: `calc(var(--safe-top) + ${space.md}px)`,
-        paddingBottom: `calc(var(--safe-bottom) + ${space.sm}px)`,
-      }}
-    >
-      <header className="flex items-start justify-between px-5">
-        <Logo />
-        <div className="flex flex-col items-end gap-1.5 select-none">
-          <div className="flex items-baseline gap-1.5">
-            <AppText
-              variant="label"
-              color={colors.accent}
-              style={{ fontSize: '11px', lineHeight: '14px', letterSpacing: '0.9px' }}
-            >
-              {edition.city}
-            </AppText>
-            <AppText
-              variant="label"
-              color={colors.textSoft}
-              style={{ fontSize: '11px', lineHeight: '14px', letterSpacing: '0.9px', fontWeight: 400 }}
-            >
-              {edition.year}
-            </AppText>
-          </div>
-          <LanguageSwitch
-            compact
-            lang={lang}
-            onChange={(next) => {
-              tap();
-              setLang(next);
-            }}
-          />
-        </div>
-      </header>
+    <main ref={stageRef} className="relative h-full w-full overflow-hidden bg-bg select-none">
+      {stage.width > 0 && (
+        <>
+          <h1
+            className="absolute inset-x-0 m-0 text-center"
+            style={{ ...type.wordmark, color: colors.text, top: 52 * sy, fontSize: fs(40), lineHeight: fs(46) }}
+          >
+            A@W
+          </h1>
+          <p
+            className="absolute left-1/2 m-0 -translate-x-1/2 text-center"
+            style={{ ...type.homeIntro, color: colors.text, top: 115 * sy, width: 283 * k, fontSize: fs(16), lineHeight: fs(18) }}
+          >
+            {COPY.homeIntro}
+          </p>
 
-      <AppText as="p" variant="small" color={colors.muted} className="mt-3 max-w-[336px] px-5">
-        {t.homeIntro}
-      </AppText>
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" fill="none">
+            <polyline points={line} stroke={colors.paper} strokeWidth={1} />
+          </svg>
 
-      <div ref={stageRef} className="relative mt-2 min-h-0 flex-1">
-        <ParticleField width={stage.width} height={stage.height} frameTop={FRAME_TOP} frameHeight={FRAME_HEIGHT} />
-        <nav aria-label={t.subcategoriesNav} className="absolute inset-0">
-          {placed.map(({ sub, label, left, top, maxWidth }) => (
-            <Link
-              key={sub}
-              to={`/materials?sub=${encodeURIComponent(sub)}`}
-              onClick={() => tap()}
-              aria-label={`${label}, ${t.innovationsCount(subCounts[sub] ?? 0)}`}
-              className={`absolute inline-flex items-center bg-paper no-underline transition-colors duration-75 hover:bg-paper/90 active:bg-accent select-none after:absolute after:-inset-y-2 after:-inset-x-1 after:content-[''] ${
-                compact ? 'gap-[5px] px-[7px] py-[3px]' : 'gap-1.5 px-[9px] py-[5px]'
-              }`}
-              style={{ left, top, maxWidth }}
-            >
-              <span
-                className="h-1.5 w-1.5 shrink-0"
-                style={{ backgroundColor: colorOfSub(sub) }}
-                aria-hidden="true"
-              />
-              <AppText
-                variant="chip"
-                color={colors.ink}
-                lines={1}
-                style={{
-                  fontWeight: 700,
-                  ...(compact ? { fontSize: '11px', lineHeight: '14px' } : {}),
-                }}
-              >
-                {label}
-              </AppText>
-            </Link>
-          ))}
-        </nav>
-      </div>
+          <nav aria-label={COPY.subcategoriesNav} className="absolute inset-0">
+            {TAGS.map(([sub, x, y, w, h]) => {
+              const active = leaving === sub;
+              return (
+                <Link
+                  key={sub}
+                  to={`/materials?sub=${encodeURIComponent(sub)}`}
+                  onClick={(e) => openSub(e, sub)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse' && !leaving) pulseAt(sub, e.currentTarget);
+                  }}
+                  aria-label={`${sub}, ${COPY.innovationsCount(subCounts[sub] ?? 0)}`}
+                  className={`group absolute flex items-center justify-center no-underline transition-colors duration-75 hover:bg-accent active:bg-accent ${
+                    active ? 'bg-accent' : 'bg-paper'
+                  }`}
+                  style={{ left: x * sx, top: y * sy, minWidth: w * k, height: h * k, paddingInline: 10 * k }}
+                >
+                  <span
+                    className={`whitespace-nowrap group-hover:text-paper group-active:text-paper ${active ? 'text-paper' : 'text-ink'}`}
+                    style={{ ...type.cardHeading, fontSize: fs(16), lineHeight: fs(18) }}
+                  >
+                    {sub}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
 
-      <footer className="flex justify-center pt-2">
-        <Link
-          to="/materials"
-          onClick={() => tap()}
-          className="inline-flex min-h-[56px] flex-col items-center justify-center gap-2 px-6 no-underline transition-opacity duration-100 hover:opacity-85 active:opacity-60 select-none"
-        >
-          <AppText variant="label" color={colors.textSoft}>
-            {t.allInnovations(innovations.length)}
-          </AppText>
-          <Icon name="down" size={compact ? 24 : 30} color={colors.text} />
-        </Link>
-      </footer>
+          {/* the wall cloud, over the tags with lighten blending as in the frame */}
+          <HomeField pulse={pulse} />
+
+          <Link
+            to="/materials"
+            onClick={() => tap()}
+            aria-label={COPY.allInnovations(innovations.length)}
+            className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center p-3 no-underline transition-opacity duration-100 hover:opacity-80 active:opacity-60"
+            style={{ top: 870 * sy - 12 }}
+          >
+            <svg width={30.8 * k} height={46.3 * k} viewBox="0 0 30.8 46.3" fill="none" aria-hidden="true">
+              {[0, 13, 26].map((dy) => (
+                <path key={dy} d={`M1.14 ${0.97 + dy}L15.64 ${17.97 + dy}L29.64 ${0.97 + dy}`} stroke={colors.paper} strokeWidth={3} />
+              ))}
+            </svg>
+          </Link>
+        </>
+      )}
     </main>
   );
 }

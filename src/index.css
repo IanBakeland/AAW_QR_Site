@@ -14,7 +14,7 @@
   --color-ink: #0A0A0C;
   --color-ink-muted: rgba(10, 10, 12, 0.5);
   --color-scrim: rgba(10, 10, 12, 0.55);
-  --color-dot-idle: rgba(255, 255, 255, 0.4);
+  --color-dot-idle: #9A9A9A;
   --color-accent: #0072B6;
 
   /* Material group colours (Le Corbusier mapping) */
@@ -112,7 +112,7 @@ button:not(:disabled) {
 /* Below-the-fold card rendering optimization (Modern Web Guidance: defer-rendering-heavy-content) */
 .card-deferred {
   content-visibility: auto;
-  contain-intrinsic-size: auto none auto 172px;
+  contain-intrinsic-size: auto none auto 215px;
 }
 
 /* Horizontal scroll-snap carousel (Modern Web Guidance: carousel) */
@@ -146,4 +146,27 @@ button:not(:disabled) {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Stand finder: subtle particles drifting up the touch wall (one still frame with reduced motion). */
+.wall-dot {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall-dot {
+    animation: wall-dot 6s ease-in-out infinite;
+  }
+}
+@keyframes wall-dot {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  45% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
 }

@@ -1,14 +1,17 @@
-import { motion, useScroll, useTransform } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { ImageCarousel } from '@/components/image-carousel';
-import { AppText, Button, Chevrons, Icon, IconButton, LanguageSwitch, Tag } from '@/components/ui';
-import { allInnovationIds, atStand, byId, categoryOf, type Innovation, localizedCategory, UI_COPY } from '@/data';
+import { MaterialCard } from '@/components/material-card';
+import { AppText, BrandHeader, Button, LanguageFlagSwitch, PinGlyph, Tag } from '@/components/ui';
+import { atStand, byId, type Innovation, localizedCategory, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
-import { colors, space } from '@/theme';
+import { colors } from '@/theme';
 
-const LONG = 520;
+/**
+ * Figma frames are 440 px wide. The page scales with the viewport via container query units, so
+ * `px(n)` turns a Figma x/y value into the matching `cqw` length.
+ */
+const px = (n: number) => `${((n / 440) * 100).toFixed(3)}cqw`;
 
 export function MaterialDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -30,50 +33,21 @@ export function MaterialDetailPage() {
     );
   }
 
-  // Keying by item.id resets scroll position, carousel slide, and "Read more" state on Previous / Next
+  // Keying by item.id resets the panel scroll position and carousel slide when moving between innovations
   return <MaterialDetailView key={item.id} item={item} />;
 }
 
+/**
+ * Product detail (Figma "final designs", Frames 52–54): full-bleed photo carousel with diamond
+ * indicators, «« / A@W header, blue "FIND AT <stand> ↗" block, and a black content panel that overlaps
+ * the photo inside an open white bracket. The panel scrolls on its own; the photo stays put.
+ */
 function MaterialDetailView({ item }: { item: Innovation }) {
   const navigate = useNavigate();
-  const { lang, setLang, pinned, togglePin, results } = useAppState();
+  const { lang, setLang, pinned, togglePin } = useAppState();
   const t = UI_COPY[lang];
-  const [expanded, setExpanded] = useState(false);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [viewWidth, setViewWidth] = useState(390);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const update = () => setViewWidth(Math.max(320, Math.round(el.clientWidth)));
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const heroH = Math.round(viewWidth * 0.8);
-  // Drive the sticky header's opacity directly from scrollY via MotionValue so scrolling stays 60–120 fps
-  // without triggering React re-renders. Fades in over the last 70 px before the hero clears the top bar.
-  const { scrollY } = useScroll({ container: scrollRef });
-  const barOpacity = useTransform(scrollY, [Math.max(0, heroH - 140), Math.max(1, heroH - 70)], [0, 1]);
-
-  const cat = categoryOf(item);
   const isPinned = pinned.has(item.id);
   const more = atStand(item.stand).filter((i) => i.id !== item.id);
-  const order = results.length ? results : allInnovationIds;
-  const pos = order.indexOf(item.id);
-  const prev = pos > 0 ? order[pos - 1] : undefined;
-  const next = pos >= 0 && pos < order.length - 1 ? order[pos + 1] : undefined;
-  const desc = item.description[lang];
-
-  // Use `replace: true` so stepping through Previous / Next does not stack dozens of history entries;
-  // tapping Back always returns straight to the list.
-  const go = (to?: string) => {
-    if (!to) return;
-    tap();
-    navigate(`/materials/${encodeURIComponent(to)}`, { replace: true });
-  };
 
   const goBack = () => {
     tap();
@@ -81,26 +55,60 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   };
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-bg">
-      <div
-        ref={scrollRef}
-        className="h-full w-full overflow-y-auto overscroll-y-contain"
-        style={{ paddingBottom: `calc(var(--safe-bottom) + ${space.xxxl}px)` }}
-      >
+    <main className="relative h-full w-full overflow-hidden bg-bg" style={{ containerType: 'inline-size' }}>
+      <div className="absolute inset-x-0 top-0 z-0">
         <ImageCarousel
           images={item.images}
           title={item.title[lang]}
-          categoryColor={cat.color}
-          height={heroH}
+          height={px(421)}
           lang={lang}
+          dotsBottom={`calc(${px(421 - 268.5)} - 6px)`}
         />
+      </div>
 
-        <div className="flex flex-col gap-4 px-7 pt-7">
-          <div className="flex items-center gap-3">
-            <AppText variant="label" color={colors.muted} lines={1} className="min-w-0 flex-1">
+      {/* Figma "Rectangle 29": photo fades into the black hall behind the panel. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 z-10"
+        style={{
+          top: px(290),
+          height: px(140),
+          backgroundImage: `linear-gradient(to bottom, rgba(30,30,38,0) 4.327%, ${colors.ink} 71.635%)`,
+        }}
+      />
+
+      <div className="absolute inset-x-0 z-30" style={{ top: 'max(52px, calc(var(--safe-top) + 12px))' }}>
+        <BrandHeader onBack={goBack} backLabel={t.back} homeLabel={t.toHome} />
+      </div>
+
+      <FindAtLink item={item} label={t.findAt} ariaLabel={t.findAtStand(item.stand)} />
+
+      {/* Figma "Rectangle 24": open white bracket; the panel covers its top and right edges. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute z-10 border-3 border-solid border-paper"
+        style={{
+          left: px(47),
+          right: px(20),
+          top: px(306),
+          bottom: 'calc(var(--safe-bottom) + 48px)',
+        }}
+      />
+
+      <article
+        className="absolute right-0 z-20 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-ink"
+        style={{
+          left: px(62),
+          top: px(281),
+          bottom: 'calc(var(--safe-bottom) + 51px)',
+        }}
+      >
+        <div className="flex flex-col pt-[17px] pr-[22px] pb-6 pl-[13px]">
+          <div className="flex items-start justify-between gap-3">
+            <AppText variant="exhibitor" lines={1} className="mt-3 min-w-0 flex-1">
               {item.exhibitor}
             </AppText>
-            <LanguageSwitch
+            <LanguageFlagSwitch
               lang={lang}
               onChange={(next) => {
                 tap();
@@ -109,164 +117,98 @@ function MaterialDetailView({ item }: { item: Innovation }) {
             />
           </div>
 
-          <AppText as="h1" variant="title">
+          <AppText as="h1" variant="title" className="mt-[13px]">
             {item.title[lang]}
           </AppText>
 
-          <div className="flex flex-wrap gap-2">
-            <Tag label={t.standTag(item.stand)} strong />
+          <div className="mt-[13px] flex flex-wrap gap-2">
+            <Tag label={t.standTag(item.stand)} />
             <Tag label={localizedCategory(item.category.en, lang)} />
             <Tag label={item.subcategory[lang]} />
           </div>
 
-          <div>
-            <AppText
-              as="p"
-              variant="body"
-              color={colors.textSoft}
-              lines={expanded || desc.length <= LONG ? undefined : 9}
-            >
-              {desc}
-            </AppText>
-            {desc.length > LONG ? (
-              <button
-                type="button"
-                onClick={() => setExpanded(!expanded)}
-                className="relative mt-2 border-0 bg-transparent p-0 after:absolute after:-inset-2.5 after:content-['']"
-              >
-                <AppText variant="label" color={colors.accent}>
-                  {expanded ? t.showLess : t.readMore}
-                </AppText>
-              </button>
-            ) : null}
-          </div>
+          <AppText as="p" variant="bodyLg" className="mt-[22px] whitespace-pre-line">
+            {item.description[lang]}
+          </AppText>
 
-          <Button
-            label={isPinned ? t.pinnedViaScanPin : t.pinMaterial}
-            icon={isPinned ? 'check' : 'pin'}
-            variant={isPinned ? 'accent' : 'primary'}
+          <button
+            type="button"
+            aria-pressed={isPinned}
             onClick={() => togglePin(item.id)}
-          />
-
-          <Link
-            to={`/stand/${item.stand}?from=${encodeURIComponent(item.id)}`}
-            onClick={() => tap()}
-            className="flex items-center gap-3 border border-line bg-surface px-4 py-3.5 no-underline transition-opacity duration-100 hover:opacity-90 active:opacity-70"
+            className="mt-[23px] flex h-[42px] w-full items-center justify-center gap-7 border-0 px-2.5 transition-opacity duration-100 hover:opacity-92 active:opacity-65 select-none"
+            style={{ backgroundColor: isPinned ? colors.paper : colors.accent }}
           >
-            <div className="min-w-0 flex-1">
-              <AppText as="div" variant="bodyStrong">
-                {t.findAtStand(item.stand)}
-              </AppText>
-              <AppText as="div" variant="small" color={colors.muted}>
-                {t.routeFromInstallation}
-              </AppText>
-            </div>
-            <Chevrons />
-          </Link>
+            <AppText variant="bodyLg" color={isPinned ? colors.ink : colors.text} style={{ fontWeight: 700 }}>
+              {isPinned ? t.pinnedViaScanPin : t.pinInnovation}
+            </AppText>
+            <PinGlyph color={isPinned ? colors.ink : colors.text} />
+          </button>
 
           {more.length > 0 ? (
             <>
-              <hr className="my-1 border-0 border-t border-line" />
-              <AppText as="h2" variant="heading">
+              <hr className="mt-[35px] mb-0 h-0 border-0 border-t-[0.5px] border-solid border-paper" />
+              <AppText as="h2" variant="title" className="mt-4">
                 {t.moreAtStandHeading(item.stand)}
               </AppText>
-              <div className="flex flex-col gap-3">
-                {more.map((m) => (
-                  <Link
-                    key={m.id}
-                    to={`/materials/${encodeURIComponent(m.id)}`}
-                    onClick={() => tap()}
-                    className="flex items-center gap-3 bg-surface pr-3 no-underline transition-opacity duration-100 hover:opacity-90 active:opacity-70"
-                  >
-                    {m.images[0] ? (
-                      <img
-                        src={m.images[0]}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="h-[72px] w-[72px] shrink-0 bg-raised object-cover"
-                      />
-                    ) : (
-                      <div className="h-[72px] w-[72px] shrink-0 bg-raised" />
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1 py-2">
-                      <AppText variant="cardTitle" lines={2} style={{ fontSize: '13px', lineHeight: '16px' }}>
-                        {m.title[lang]}
-                      </AppText>
-                      <AppText variant="small" color={colors.muted} style={{ fontSize: '12px' }}>
-                        {m.subcategory[lang]}
-                      </AppText>
-                    </div>
-                    <Icon name="forward" size={18} color={colors.muted} />
-                  </Link>
+              <div className="mt-4 flex flex-col gap-4">
+                {more.map((m, i) => (
+                  <MaterialCard key={m.id} item={m} index={i} lang={lang} size="sm" />
                 ))}
               </div>
             </>
           ) : null}
-
-          <nav aria-label={t.paginationAria} className="flex items-center justify-between pt-3">
-            <button
-              type="button"
-              disabled={!prev}
-              onClick={() => go(prev)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 border-0 bg-transparent p-0 transition-opacity duration-100 disabled:opacity-30"
-            >
-              <Icon name="back" size={18} />
-              <AppText variant="bodyStrong" style={{ fontSize: '14px' }}>
-                {t.previous}
-              </AppText>
-            </button>
-
-            <AppText variant="label" color={colors.faint}>
-              {pos >= 0 ? `${pos + 1} / ${order.length}` : ''}
-            </AppText>
-
-            <button
-              type="button"
-              disabled={!next}
-              onClick={() => go(next)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 border-0 bg-transparent p-0 transition-opacity duration-100 disabled:opacity-30"
-            >
-              <AppText variant="bodyStrong" style={{ fontSize: '14px' }}>
-                {t.next}
-              </AppText>
-              <Icon name="forward" size={18} />
-            </button>
-          </nav>
         </div>
-      </div>
-
-      {/* Solid header bar fades in once the hero scrolls away so floating buttons never overlap text */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-end justify-center border-b border-line bg-bg px-[76px] pb-[15px]"
-        style={{
-          height: `calc(var(--safe-top) + ${space.sm + 52}px)`,
-          opacity: barOpacity,
-        }}
-      >
-        <AppText variant="cardTitle" lines={1} className="text-center" style={{ fontSize: '14px' }}>
-          {item.title[lang]}
-        </AppText>
-      </motion.div>
-
-      <div
-        className="pointer-events-none absolute inset-x-4 z-30 flex justify-between"
-        style={{ top: `calc(var(--safe-top) + ${space.sm}px)` }}
-      >
-        <IconButton onDark aria-label={t.back} onClick={goBack} className="pointer-events-auto">
-          <Icon name="back" />
-        </IconButton>
-        <IconButton
-          onDark
-          aria-label={isPinned ? t.unpinMaterial : t.pinMaterial}
-          aria-pressed={isPinned}
-          onClick={() => togglePin(item.id)}
-          className="pointer-events-auto"
-        >
-          <Icon name="pin" color={isPinned ? colors.accent : colors.text} filled={isPinned} />
-        </IconButton>
-      </div>
+      </article>
     </main>
+  );
+}
+
+/** Figma "Rectangle 31": blue block with a white rule, "FIND AT", the stand number and a ↗ arrow. */
+function FindAtLink({ item, label, ariaLabel }: { item: Innovation; label: string; ariaLabel: string }) {
+  return (
+    <Link
+      to={`/stand/${item.stand}?from=${encodeURIComponent(item.id)}`}
+      onClick={() => tap()}
+      aria-label={ariaLabel}
+      className="absolute z-30 flex h-[71px] min-w-[115px] items-stretch gap-[7px] bg-accent py-3 pr-4 pl-3 no-underline transition-opacity duration-100 hover:opacity-92 active:opacity-70"
+      style={{ right: px(21), top: px(197) }}
+    >
+      <span aria-hidden="true" className="w-0.5 shrink-0 bg-paper" />
+      <span className="flex flex-col justify-between">
+        <AppText variant="findLabel" className="-mt-[3px] whitespace-nowrap">
+          {label}
+        </AppText>
+        <span className="flex items-end gap-2">
+          <AppText variant="findNumber" className="-mb-1.5">
+            {item.stand}
+          </AppText>
+          <FindAtArrow />
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** Figma "Vector 24" + "Line 2": the ↗ arrow, rebuilt from the frame's own stroke paths and rotations. */
+function FindAtArrow() {
+  return (
+    <svg width={30} height={28} viewBox="2 2 32 30" aria-hidden="true" className="mb-0.5 shrink-0 overflow-visible">
+      <line
+        x1={-14.01}
+        x2={14.01}
+        y1={0}
+        y2={0}
+        transform="translate(14.5 22) rotate(-34.82)"
+        stroke={colors.text}
+        strokeWidth={3}
+      />
+      <path
+        d="M1.14406 0.970112L10.4488 11.9433L19.4328 0.970112"
+        transform="translate(22.7 14.64) rotate(-124.62) translate(-10.297 -7.143)"
+        stroke={colors.text}
+        strokeWidth={3}
+        fill="none"
+      />
+    </svg>
   );
 }

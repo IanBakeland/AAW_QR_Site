@@ -5,7 +5,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Drawer } from 'vaul';
 
 import { IsoMap } from '@/components/iso-map';
-import { AppText, ExampleBadge, Icon, IconButton, LanguageSwitch, Placeholder } from '@/components/ui';
+import { MaterialCard } from '@/components/material-card';
+import { AppText, BrandHeader, Placeholder } from '@/components/ui';
 import { atStand, byId, localizeAisle, localizeZone, UI_COPY } from '@/data';
 import { standRouteInfo } from '@/data/venue';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
@@ -15,6 +16,7 @@ const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.6;
 const COLLAPSED_SNAP = '116px';
 const EXPANDED_SNAP = '304px';
+const FULL_SHARE = 0.84; // third snap: the sheet over most of the page, for the stand's innovations
 
 export function StandFinderPage() {
   const { stand: standParam } = useParams<{ stand: string }>();
@@ -26,7 +28,7 @@ export function StandFinderPage() {
   const from = searchParams.get('from') ?? undefined;
   const exhibitor = (from && byId(from)?.exhibitor) || atStand(stand)[0]?.exhibitor || '';
 
-  const { lang, setLang } = useAppState();
+  const { lang } = useAppState();
   const t = UI_COPY[lang];
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
   const [snap, setSnap] = useState<number | string | null>(EXPANDED_SNAP);
@@ -36,6 +38,7 @@ export function StandFinderPage() {
   const mapStageRef = useRef<HTMLDivElement | null>(null);
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
   const [compact, setCompact] = useState(false);
+  const [pageH, setPageH] = useState(0);
 
   // MotionValues drive GPU pan/zoom without React re-renders, while transformRef keeps the latest
   // synchronous numbers for drag deltas, wheel increments, and pinch start offsets.
@@ -57,6 +60,7 @@ export function StandFinderPage() {
       const width = Math.round(el.clientWidth);
       const height = Math.round(el.clientHeight);
       setCompact(window.innerHeight < 720);
+      setPageH(pageRef.current?.clientHeight ?? 0);
       setMapSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
     };
     update();
@@ -123,7 +127,11 @@ export function StandFinderPage() {
 
   const toggleSheet = () => {
     tap();
-    setSnap((prev) => (prev === EXPANDED_SNAP ? COLLAPSED_SNAP : EXPANDED_SNAP));
+    // collapsed → steps → full (the stand's innovations) → collapsed
+    setSnap((prev) => {
+      const at = snaps.indexOf(String(prev));
+      return snaps[(at + 1) % snaps.length];
+    });
   };
 
   const info = standRouteInfo(stand);
@@ -144,40 +152,38 @@ export function StandFinderPage() {
     </>,
   ];
 
-  const isExpanded = snap === EXPANDED_SNAP;
+  // the "More at stand" list of the exhibition data, minus the innovation the visitor came from
+  const more = atStand(stand).filter((i) => i.id !== from);
+  const fullSnap = more.length > 0 && pageH > 0 ? `${Math.max(Math.round(pageH * FULL_SHARE), 420)}px` : null;
+  const snaps = fullSnap ? [COLLAPSED_SNAP, EXPANDED_SNAP, fullSnap] : [COLLAPSED_SNAP, EXPANDED_SNAP];
+  const activeSnap = typeof snap === 'string' && snaps.includes(snap) ? snap : COLLAPSED_SNAP;
+  const isExpanded = activeSnap !== COLLAPSED_SNAP;
 
   return (
     <main
       ref={pageRef}
       className="relative flex h-full w-full flex-col overflow-hidden bg-bg"
-      style={{ paddingTop: 'var(--safe-top)' }}
     >
-      <header className="flex shrink-0 items-center gap-1 pr-4 pl-2 py-2">
-        <IconButton
-          aria-label={t.back}
-          onClick={() => {
+      {/* Same header and type hierarchy as the overview: «« / A@W, exhibitor, big heading */}
+      <header className="relative shrink-0 pb-3" style={{ paddingTop: 'max(52px, calc(var(--safe-top) + 12px))' }}>
+        <BrandHeader
+          onBack={() => {
             tap();
             goBack();
           }}
-        >
-          <Icon name="back" />
-        </IconButton>
-        <div className="min-w-0 flex-1">
-          <AppText as="div" variant="label" color={colors.muted} lines={1}>
-            {exhibitor}
-          </AppText>
-          <AppText as="h1" variant="heading" style={{ fontSize: '22px', lineHeight: '26px' }}>
+          backLabel={t.back}
+          homeLabel={t.toHome}
+        />
+        <div className="mt-6 px-3">
+          {exhibitor ? (
+            <AppText as="div" variant="exhibitor" lines={1}>
+              {exhibitor}
+            </AppText>
+          ) : null}
+          <AppText as="h1" variant="hero" className="mt-1">
             {t.standTag(stand)}
           </AppText>
         </div>
-        <LanguageSwitch
-          compact
-          lang={lang}
-          onChange={(next) => {
-            tap();
-            setLang(next);
-          }}
-        />
       </header>
 
       {/* Interactive map viewport; bottom margin reserves the collapsed sheet height so the route stays centered above it */}
@@ -213,7 +219,7 @@ export function StandFinderPage() {
 
         {/* Stop pointerDown from bubbling to mapStageRef so tapping map controls never starts a drag */}
         <div
-          className={`absolute right-4 z-10 flex flex-col ${compact ? 'top-2 gap-1' : 'top-3 gap-2'}`}
+          className={`absolute right-4 z-10 flex flex-col ${compact ? 'top-9 gap-1' : 'top-10 gap-2'}`}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {(['3d', '2d'] as const).map((m) => {
@@ -229,7 +235,7 @@ export function StandFinderPage() {
                   setMode(m);
                 }}
                 className="flex h-[44px] w-[44px] items-center justify-center border-0 transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
-                style={{ backgroundColor: activeMode ? colors.paper : colors.raised }}
+                style={{ backgroundColor: activeMode ? colors.paper : colors.ink }}
               >
                 <AppText variant="label" color={activeMode ? colors.ink : colors.text}>
                   {m}
@@ -242,33 +248,39 @@ export function StandFinderPage() {
             type="button"
             aria-label={t.zoomIn}
             onClick={() => springZoom(transformRef.current.z + 0.35)}
-            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-raised transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
+            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-paper transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
           >
-            <AppText variant="heading">+</AppText>
+            <AppText variant="heading" color={colors.ink}>+</AppText>
           </button>
 
           <button
             type="button"
             aria-label={t.zoomOut}
             onClick={() => springZoom(transformRef.current.z - 0.35)}
-            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-raised transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
+            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-paper transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
           >
-            <AppText variant="heading">–</AppText>
+            <AppText variant="heading" color={colors.ink}>–</AppText>
           </button>
 
           <button
             type="button"
             aria-label={t.resetMapView}
             onClick={resetView}
-            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-raised transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
+            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-paper transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
           >
-            <span className="h-[14px] w-[14px] rounded-full border-2 border-text" aria-hidden="true" />
+            <span className="h-[14px] w-[14px] rounded-full border-2 border-ink" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="pointer-events-none absolute right-[76px] bottom-3 left-4 z-10">
-          <ExampleBadge label={t.floorPlanBadge} />
-        </div>
+        {/* minimal marker that the plan is illustrative, top-right above the controls */}
+        <AppText
+          as="div"
+          variant="small"
+          className="pointer-events-none absolute top-3 right-4 z-10"
+          aria-label={t.floorPlanBadge}
+        >
+          {t.floorPlan}
+        </AppText>
       </div>
 
       {/* Vaul non-modal draggable bottom sheet mounted inside the mobile app frame */}
@@ -280,7 +292,7 @@ export function StandFinderPage() {
           noBodyStyles
           autoFocus={false}
           container={portalContainer}
-          snapPoints={[COLLAPSED_SNAP, EXPANDED_SNAP]}
+          snapPoints={snaps}
           activeSnapPoint={snap}
           setActiveSnapPoint={setSnap}
         >
@@ -289,12 +301,12 @@ export function StandFinderPage() {
                 while this inner wrapper matches the active snap height. */}
             <Drawer.Content
               aria-label={t.routeToStand(stand)}
-              className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col border-t border-line bg-surface px-7 pt-2 focus:outline-none"
+              className="absolute inset-x-0 bottom-0 z-20 flex h-full flex-col bg-ink px-3 pt-2 focus:outline-none"
             >
               <div
                 className="flex flex-col"
                 style={{
-                  height: `calc(${isExpanded ? EXPANDED_SNAP : COLLAPSED_SNAP} - 8px)`,
+                  height: `calc(${activeSnap} - 8px)`,
                   paddingBottom: `calc(var(--safe-bottom) + ${compact ? space.md : space.lg}px)`,
                 }}
               >
@@ -306,46 +318,56 @@ export function StandFinderPage() {
                     onClick={toggleSheet}
                     className="flex border-0 bg-transparent px-7 py-2"
                   >
-                    <span className="h-1 w-9 rounded-full bg-faint" aria-hidden="true" />
+                    <span className="h-1 w-9 bg-paper" aria-hidden="true" />
                   </button>
                 </Drawer.Handle>
 
                 <Drawer.Title asChild>
-                  <AppText as="h2" variant="heading" style={{ fontSize: compact ? '19px' : '21px' }}>
+                  <AppText as="h2" variant="cardHeading">
                     {t.routeToStand(stand)}
                   </AppText>
                 </Drawer.Title>
 
                 <Drawer.Description asChild>
-                  <AppText as="p" variant="small" color={colors.muted} className="mt-0.5">
-                    <Placeholder>{t.walkSummary(info.meters, info.minutes)}</Placeholder> · {t.fromInstallation}
+                  <AppText as="p" variant="small" color={colors.textSoft} className="mt-1">
+                    {t.fromInstallation}
                   </AppText>
                 </Drawer.Description>
 
                 <div
-                  className={`flex flex-col transition-opacity duration-150 ${
-                    isExpanded ? 'mt-3.5 gap-3 opacity-100' : 'pointer-events-none h-0 overflow-hidden opacity-0'
+                  className={`no-scrollbar flex flex-col transition-opacity duration-150 ${
+                    isExpanded ? 'mt-3.5 min-h-0 flex-1 overflow-y-auto opacity-100' : 'pointer-events-none h-0 overflow-hidden opacity-0'
                   }`}
                   aria-hidden={!isExpanded}
                 >
-                  {steps.map((s, i) => (
-                    <div key={i} className="flex items-center gap-3">
-                      <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border border-paper">
-                        <AppText variant="label" color={colors.text}>
-                          {i + 1}
+                  <div className="flex flex-col gap-3">
+                    {steps.map((s, i) => (
+                      <div key={i} className="flex items-center gap-3">
+                        <div className="flex h-[24px] w-[24px] shrink-0 items-center justify-center bg-paper">
+                          <AppText variant="tag" color={colors.ink}>
+                            {i + 1}
+                          </AppText>
+                        </div>
+                        <AppText as="p" variant="small" color={colors.textSoft} className="flex-1">
+                          {s}
                         </AppText>
                       </div>
-                      <AppText
-                        as="p"
-                        variant="body"
-                        color={colors.textSoft}
-                        className="flex-1"
-                        style={{ fontSize: '14px', lineHeight: '19px' }}
-                      >
-                        {s}
+                    ))}
+                  </div>
+
+                  {/* "More at stand" as on the detail page: the innovations at this stand from the export */}
+                  {more.length > 0 ? (
+                    <>
+                      <AppText as="h2" variant="title" className="mt-8">
+                        {t.moreAtStandHeading(stand)}
                       </AppText>
-                    </div>
-                  ))}
+                      <div className="mt-4 flex flex-col gap-4 pb-2">
+                        {more.map((m, i) => (
+                          <MaterialCard key={m.id} item={m} index={i} lang={lang} size="sm" />
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               </div>
             </Drawer.Content>

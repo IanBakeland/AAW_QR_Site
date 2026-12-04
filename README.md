@@ -20,7 +20,7 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 
 | Route | Screen | Experience |
 |---|---|---|
-| `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` particle cloud where every particle represents a real exhibition product, surrounded by collision-free subcategory tags. |
+| `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), under the Figma tag network of the 15 subcategories. |
 | `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts, and one-tap Scan & Pin on cards. |
 | `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
@@ -109,7 +109,9 @@ flowchart LR
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
-    │   ├── particle-field.tsx    # Memoized HTML5 <canvas> 3-layer particle cloud
+    │   ├── wall-particles.ts     # Shared phone port of the wall particle system
+    │   ├── home-field.tsx        # Home cloud (wall port) behind the subcategory tags
+    │   ├── wall-field.tsx        # Overview header: occasional wall fragments, filter events
     │   ├── image-carousel.tsx    # Accessible CSS scroll-snap photo gallery
     │   └── iso-map.tsx           # Memoized 3D/2D SVG floor plan renderer
     └── pages/
@@ -197,7 +199,7 @@ npm run preview
 ### Why this web stack was chosen
 
 - **Vite + React Router over Next.js**: All 214 innovations come from a static exhibition export and run inside an interactive, offline-friendly event PWA. Vite avoids server runtime complexity and gives instant client-side route transitions.
-- **HTML5 `<canvas>` over SVG DOM for `ParticleField`**: Rendering 1,424 `<circle>` SVG elements in the browser DOM taxes layout and compositing on mobile Safari. Drawing pre-formatted `rgba` particle layers on a Retina-scaled `<canvas>` keeps Home animations smooth at 60–120 fps, pauses automatically when the tab is backgrounded (`visibilitychange`), and renders a static frame under `prefers-reduced-motion`.
+- **HTML5 `<canvas>` over SVG DOM for the particle fields (`HomeField`, `WallField`)**: Rendering 1,424 `<circle>` SVG elements in the browser DOM taxes layout and compositing on mobile Safari. Drawing pre-formatted `rgba` particle layers on a Retina-scaled `<canvas>` keeps Home animations smooth at 60–120 fps, pauses automatically when the tab is backgrounded (`visibilitychange`), and renders a static frame under `prefers-reduced-motion`.
 - **Native CSS `scroll-snap` over heavy JS carousel libraries**: `scroll-snap-type: x mandatory` + `overscroll-behavior-x: contain` delivers genuine iOS/Android swipe physics at **0 KB library cost**, enhanced with accessible slide markers, `fetchPriority="high"` on the first hero photo, and `scrollend` live status updates.
 - **`@use-gesture/react` + `motion` for the venue map**: Standard browser scrolling conflicts with 2D map panning and pinching. Combining `touch-action: none` with `useGesture` (`onDrag`, `onPinch`, `onWheel`) and Motion `MotionValue`s gives lag-free multi-touch manipulation plus spring-animated zoom buttons.
 - **`vaul` for the Stand Finder route sheet**: Provides authentic iOS-style bottom-sheet drag physics with two snap points (`196px` collapsed, `388px` expanded) in non-modal mode (`modal={false}`) so visitors can pan/zoom the map while reading route steps.

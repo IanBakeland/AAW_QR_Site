@@ -19,7 +19,7 @@ export const colors = {
   ink: '#0A0A0C',
   inkMuted: 'rgba(10,10,12,0.5)', // secondary text on paper (selected chip count)
   scrim: 'rgba(10,10,12,0.55)',
-  dotIdle: 'rgba(255,255,255,0.4)', // inactive carousel dot over photography
+  dotIdle: '#9A9A9A', // inactive carousel diamond over photography (Figma final design)
   /** Edition accent: Belgium (#0072B6, Pantone 300). */
   accent: '#0072B6',
 } as const;
@@ -32,20 +32,29 @@ export const materialColors = {
   cerulean: '#8FD3E0', // software & digital (openings / sky)
 } as const;
 
+/** National flag colours for the EN / NL / FR language flags on the detail page (flag imagery, not UI colour). */
+export const flagColors = {
+  ukBlue: '#012169',
+  ukRed: '#C8102E',
+  nlRed: '#AE1C28',
+  nlBlue: '#21468B',
+  frBlue: '#0055A4',
+  frRed: '#EF4135',
+  white: '#FFFFFF',
+} as const;
+
 /** Venue map palette (iso-map). Dark greys sit between bg and raised so the hall reads as a floor, not as UI. */
+/** Stand finder: flat black & white plan, no outlines; white 3D stands, the target stand in accent blue. */
 export const mapColors = {
-  hall: '#141518',
-  hallEdge: '#2A2B2F',
-  transit: '#1C1D21',
-  boothTop: '#3A3B40',
-  boothLeft: '#26272B',
-  boothRight: '#1E1F22',
+  hall: '#161616', // hall floors
+  transit: '#1F1F1F', // gallery, entrance, bars
+  feature: '#262626', // feature zones + seminar room
+  boothTop: '#FFFFFF', // white stand blocks, lit from the top-left
+  boothLeft: '#D6D6D6',
+  boothRight: '#AFAFAF',
   targetLeft: '#005A90', // accent, shaded for the extruded sides
   targetRight: '#00466F',
-  green: '#1A3322',
-  greenEdge: '#2D593B',
-  seminar: '#18221D',
-  carpet: 'rgba(232,236,239,0.12)',
+  carpet: 'rgba(255,255,255,0.10)',
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 } as const;
@@ -69,7 +78,7 @@ const t = (
 export const type = {
   logo: t(19, 18, 700, { letterSpacing: '-0.2px' }),
   display: t(30, 33, 700, { letterSpacing: '-0.4px' }),
-  title: t(25, 28, 700, { textTransform: 'uppercase', letterSpacing: '-0.2px' }),
+  title: t(24, 28, 700, { textTransform: 'uppercase' }),
   heading: t(19, 23, 700),
   cardTitle: t(15, 18, 700, { textTransform: 'uppercase' }),
   body: t(15, 22, 300),
@@ -77,6 +86,17 @@ export const type = {
   small: t(13, 18, 300),
   label: t(11, 14, 700, { textTransform: 'uppercase', letterSpacing: '0.7px' }),
   chip: t(12, 15, 500),
+  // Figma "final designs" (product overview, filter, product detail)
+  wordmark: t(40, 46, 700), // centred "A@W" header mark
+  homeIntro: t(16, 18, 700), // centred intro under the home wordmark
+  hero: t(40, 46, 700), // overview heading ("Innovations")
+  exhibitor: t(16, 18, 300, { textTransform: 'uppercase', letterSpacing: '0.64px' }),
+  cardHeading: t(16, 18, 700, { textTransform: 'uppercase' }),
+  bodyLg: t(16, 23, 300), // detail description (line-height 1.45)
+  tag: t(12, 14, 700), // detail tags
+  tagLg: t(14, 16, 700), // card tags + filter chips
+  findLabel: t(14, 16, 400, { textTransform: 'uppercase', letterSpacing: '0.56px' }),
+  findNumber: t(32, 36, 600, { letterSpacing: '1.28px' }),
 } as const;
 
 export type TypeVariant = keyof typeof type;
