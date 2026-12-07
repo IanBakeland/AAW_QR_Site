@@ -1,9 +1,8 @@
-import { type ButtonHTMLAttributes, type ElementType, type HTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ButtonHTMLAttributes, type ElementType, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { WallIndicator } from '@/components/wall-status';
-import { LANGS, type Lang, UI_COPY } from '@/data';
-import { colors, flagColors, touch, type, type TypeVariant } from '@/theme';
+import { colors, touch, type, type TypeVariant } from '@/theme';
 
 type AppTextProps = HTMLAttributes<HTMLElement> & {
   as?: ElementType;
@@ -235,50 +234,6 @@ export function Placeholder({ children }: { children: string }) {
   );
 }
 
-/** Segmented EN | NL | FR language switcher (ordered English first, then Dutch and French). */
-export function LanguageSwitch({
-  lang,
-  onChange,
-  compact,
-}: {
-  lang: Lang;
-  onChange: (next: Lang) => void;
-  compact?: boolean;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={UI_COPY[lang].languageLabel}
-      className="flex shrink-0 border border-paper"
-    >
-      {LANGS.map((l) => {
-        const selected = lang === l;
-        return (
-          <button
-            key={l}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(l)}
-            className={`relative flex items-center justify-center border-0 select-none after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] ${
-              compact ? 'min-w-[30px] px-2 py-1' : 'min-w-[36px] px-2.5 py-1.5'
-            }`}
-            style={{ backgroundColor: selected ? colors.paper : 'transparent' }}
-          >
-            <AppText
-              variant="label"
-              color={selected ? colors.ink : colors.muted}
-              style={compact ? { fontSize: '10px', lineHeight: '12px' } : undefined}
-            >
-              {l}
-            </AppText>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** The brand's three-chevron arrow (brandbook 10 · Code), drawn in the edition colour. */
 export function Chevrons({ color = colors.accent }: { color?: string }) {
   return (
@@ -381,105 +336,6 @@ export function BrandHeader({
         className="absolute top-1/2 right-[16px] -translate-y-1/2"
         style={{ filter: `drop-shadow(0 1px 6px ${shadow})` }}
       />
-    </div>
-  );
-}
-
-/** 3:2 national flag for the language switch (EN = United Kingdom, NL = Netherlands, FR = France). */
-export function Flag({ lang, width = 36 }: { lang: Lang; width?: number }) {
-  const clipId = useId();
-  const height = (width / 3) * 2;
-  if (lang === 'en') {
-    return (
-      <svg width={width} height={height} viewBox="0 0 60 40" preserveAspectRatio="none" aria-hidden="true" className="block shrink-0">
-        <clipPath id={clipId}>
-          <path d="M30 20h30v20zv20H0zH0V0zV0h30z" />
-        </clipPath>
-        <rect width="60" height="40" fill={flagColors.ukBlue} />
-        <path d="M0 0L60 40M60 0L0 40" stroke={flagColors.white} strokeWidth="8" />
-        <path d="M0 0L60 40M60 0L0 40" clipPath={`url(#${clipId})`} stroke={flagColors.ukRed} strokeWidth="5" />
-        <path d="M30 0v40M0 20h60" stroke={flagColors.white} strokeWidth="12" />
-        <path d="M30 0v40M0 20h60" stroke={flagColors.ukRed} strokeWidth="7" />
-      </svg>
-    );
-  }
-  const [a, b, c] =
-    lang === 'nl'
-      ? [flagColors.nlRed, flagColors.white, flagColors.nlBlue]
-      : [flagColors.frBlue, flagColors.white, flagColors.frRed];
-  const horizontal = lang === 'nl';
-  return (
-    <svg width={width} height={height} viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true" className="block shrink-0">
-      {[a, b, c].map((fill, i) => (
-        <rect key={fill + i} x={horizontal ? 0 : i} y={horizontal ? i : 0} width={horizontal ? 3 : 1} height={horizontal ? 1 : 3} fill={fill} />
-      ))}
-    </svg>
-  );
-}
-
-/**
- * Language switch as a flag (Figma "image 89"): shows the active language's flag; tapping opens a small
- * list of all three flags. Closes on outside tap and Escape.
- */
-export function LanguageFlagSwitch({ lang, onChange }: { lang: Lang; onChange: (next: Lang) => void }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const t = UI_COPY[lang];
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={rootRef} className="relative shrink-0">
-      <button
-        type="button"
-        aria-label={`${t.languageLabel}: ${lang.toUpperCase()}`}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="relative inline-flex border-0 bg-transparent p-0 transition-opacity duration-100 hover:opacity-90 active:opacity-70 after:absolute after:-inset-2.5 after:content-['']"
-      >
-        <Flag lang={lang} />
-      </button>
-      {open ? (
-        <div
-          role="radiogroup"
-          aria-label={t.languageLabel}
-          className="absolute top-[calc(100%+8px)] right-0 z-40 flex flex-col border border-paper bg-ink"
-        >
-          {LANGS.map((l) => (
-            <button
-              key={l}
-              type="button"
-              role="radio"
-              aria-checked={l === lang}
-              onClick={() => {
-                setOpen(false);
-                if (l !== lang) onChange(l);
-              }}
-              className="flex min-h-[44px] items-center gap-2.5 border-0 px-3 transition-opacity duration-100 active:opacity-70"
-              style={{ backgroundColor: l === lang ? colors.paper : 'transparent' }}
-            >
-              <Flag lang={l} width={27} />
-              <AppText variant="label" color={l === lang ? colors.ink : colors.text}>
-                {l}
-              </AppText>
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -32,17 +32,6 @@ export const materialColors = {
   cerulean: '#8FD3E0', // software & digital (openings / sky)
 } as const;
 
-/** National flag colours for the EN / NL / FR language flags on the detail page (flag imagery, not UI colour). */
-export const flagColors = {
-  ukBlue: '#012169',
-  ukRed: '#C8102E',
-  nlRed: '#AE1C28',
-  nlBlue: '#21468B',
-  frBlue: '#0055A4',
-  frRed: '#EF4135',
-  white: '#FFFFFF',
-} as const;
-
 /** Venue map palette (iso-map). Dark greys sit between bg and raised so the hall reads as a floor, not as UI. */
 /** Stand finder: flat black & white plan, no outlines; white 3D stands, the target stand in accent blue. */
 export const mapColors = {

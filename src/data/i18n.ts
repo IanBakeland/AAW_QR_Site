@@ -201,7 +201,6 @@ export const localizeZone = (zone: string, lang: Lang) => ZONE_LABELS[zone]?.[la
 /** Full UI string dictionary across EN, NL, and FR. */
 export const UI_COPY = {
   en: {
-    languageLabel: 'Language',
     back: 'Back',
     backToOverview: 'Back to overview',
     backToInnovations: 'Back to innovations',
@@ -293,7 +292,6 @@ export const UI_COPY = {
     infoContinue: 'Keep exploring',
   },
   nl: {
-    languageLabel: 'Taal',
     back: 'Terug',
     backToOverview: 'Terug naar overzicht',
     backToInnovations: 'Terug naar innovaties',
@@ -384,7 +382,6 @@ export const UI_COPY = {
     infoContinue: 'Verder ontdekken',
   },
   fr: {
-    languageLabel: 'Langue',
     back: 'Retour',
     backToOverview: 'Retour à l’aperçu',
     backToInnovations: 'Retour aux innovations',

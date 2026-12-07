@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { ImageCarousel } from '@/components/image-carousel';
 import { MaterialCard } from '@/components/material-card';
-import { AppText, BrandHeader, Button, LanguageFlagSwitch, PinGlyph, Tag } from '@/components/ui';
+import { AppText, BrandHeader, Button, PinGlyph, Tag } from '@/components/ui';
 import { atStand, byId, type Innovation, type Lang, localizedCategory, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors } from '@/theme';
@@ -71,7 +71,7 @@ export function MaterialDetailPage() {
  */
 function MaterialDetailView({ item }: { item: Innovation }) {
   const navigate = useNavigate();
-  const { lang, setLang, wall } = useAppState();
+  const { lang, wall } = useAppState();
   const t = UI_COPY[lang];
   const more = atStand(item.stand).filter((i) => i.id !== item.id);
 
@@ -145,18 +145,9 @@ function MaterialDetailView({ item }: { item: Innovation }) {
         }}
       >
         <div className="flex flex-col pt-[17px] pr-[22px] pb-6 pl-[13px]">
-          <div className="flex items-start justify-between gap-3">
-            <AppText variant="exhibitor" lines={1} className="mt-3 min-w-0 flex-1">
-              {item.exhibitor}
-            </AppText>
-            <LanguageFlagSwitch
-              lang={lang}
-              onChange={(next) => {
-                tap();
-                setLang(next);
-              }}
-            />
-          </div>
+          <AppText variant="exhibitor" lines={1} className="mt-3">
+            {item.exhibitor}
+          </AppText>
 
           <AppText as="h1" variant="title" className="mt-[13px]">
             {item.title[lang]}

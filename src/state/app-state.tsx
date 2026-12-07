@@ -13,7 +13,6 @@ import { useWallLink, type WallLink, type WallStatus, wallConnected } from './wa
 /** Prototype state only: nothing is persisted, everything resets on reload (the wall link keeps its ids per tab). */
 type AppState = {
   lang: Lang;
-  setLang: (l: Lang) => void;
   /** Ids of the list the visitor came from, for Previous / Next on the detail page. */
   results: string[];
   setResults: (ids: string[]) => void;
@@ -50,7 +49,8 @@ export function navigateBack(navigate: NavigateFunction, fallback: string) {
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   // Initialize language from the visitor's browser/device locale (en / nl / fr, fallback en).
-  const [lang, setLang] = useState<Lang>(detectDeviceLang);
+  // the phone's language (EN, NL or FR, else EN); the site has no language switch
+  const [lang] = useState<Lang>(detectDeviceLang);
   const [results, setResults] = useState<string[]>([]);
   const [toastItem, setToastItem] = useState<{ id: number; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -99,7 +99,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const closeInfo = useCallback(() => setInfoOpen(false), []);
 
   return (
-    <Ctx.Provider value={{ lang, setLang, results, setResults, toast, wall }}>
+    <Ctx.Provider value={{ lang, results, setResults, toast, wall }}>
       <WallCtx.Provider value={{ status: wallStatus, lang, openInfo }}>
         {children}
         <WallInfo open={infoOpen} onClose={closeInfo} />
