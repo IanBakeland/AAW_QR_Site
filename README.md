@@ -22,7 +22,7 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 |---|---|---|
 | `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), over the tag network of the 15 subcategories. Opened from the wall's QR code, a short welcome step explains the link with the wall first. Tilting the phone leans the web and the cloud a little. |
 | `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts and the card list. |
-| `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, a **Scan & Pin** link to the exhibitor's page on the A@W site, other innovations at the same stand, and Previous/Next result paging. |
+| `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, expandable descriptions, a compact **Find on map** button that opens the stand finder with this stand as the destination, a **Scan & Pin** link to the exhibitor's page on the A@W site, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
 
 ### The touch wall link
@@ -273,7 +273,7 @@ On iPhone, Safari 26 shows a page behind its status bar (Dynamic Island) and its
 
 - **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 1, `106+` → Hall 2). Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
 - **Scan & Pin**: The detail page's Scan & Pin button opens the exhibitor's `pinUrl` from the export (A@W's lead site, a new tab). The export has one link per *exhibitor*, not per product. The site keeps no pin state of its own: it cannot see whether the visitor pinned there.
-- **Trilingual EN | NL | FR localization + device locale detection**: Automatically detects `en`, `nl`, or `fr` from `navigator.languages` (defaulting to `en`) and translates both UI chrome and the 214 product titles, descriptions, categories, and subcategories across the entire app.
+- **Trilingual EN | NL | FR localization + device locale detection**: Automatically detects `en`, `nl`, or `fr` from `navigator.languages` (defaulting to `en`) and translates both UI chrome and the 214 product titles, descriptions, categories, and subcategories across the entire app. There is no language switch: the flag on the detail page looked like a language switch but the design meant it as the exhibitor's country, which the export does not contain, so it was removed (add a `Country` column to the export to show it).
 - **Verbatim source titles**: Truncated titles in the Excel source (e.g. `"…ANTI-GLARE CON"`) are displayed unaltered.
 
 ---

@@ -51,7 +51,8 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 Use `accent` **exclusively** for:
 - Edition city (`KORTRIJK`) on Home and Material List
 - Target stand block on the 3D/2D venue map
-- The **Scan & Pin** link on the detail page: `accent` block with a `2 px` white bar (like *Find at*), `Scan & Pin` in bold, `ARCHITECT@WORK WEBSITE` as a `label`, and the box-with-arrow glyph for "leaves the site" (*Find at*'s ↗ stays in-app). It opens the exhibitor's `pinUrl` in a new tab; no pinned state is faked
+- The **Find on map** button on the detail page. User tests: the old *Find at 112* block read as a label; a full-width *Route to this stand* bar after it read as a banner. Now a small square button (`44 px` high, square corners like every tag and card) floating on the photo `12 px` above the panel, right-aligned with the white bracket: `accent` fill, a white map pin, *Find on map* (`bodyStrong`, bold; NL *Toon op plattegrond*, FR *Voir sur le plan*) and a small ↗ that says "this goes somewhere" (it nudges up-right on hover and press), and a soft dark shadow that lifts it off the photo. No stand number: the panel's *Stand 112* tag is right below. The whole button is one link to `/stand/:stand?from=`; hover lightens it and deepens the shadow, a press darkens and shrinks it (`0.96`) and flattens the shadow. The photo dots sit above it. The stand finder opens with *ROUTE TO* over the stand as its heading
+- The **Scan & Pin** link on the detail page: `accent` block with a `2 px` white bar (the site's action colour, like *Find on map*), `Scan & Pin` in bold, `ARCHITECT@WORK WEBSITE` as a `label`, and the box-with-arrow glyph for "leaves the site" (*Find on map*'s pin stays in-app). It opens the exhibitor's `pinUrl` in a new tab; no pinned state is faked
 - `<Placeholder>` bold white non-source values
 - Brand `>>>` chevrons on the wayfinding link
 - Active subcategory underline, `"Read more"` toggle, and `:active` press state on Home tags
@@ -69,10 +70,6 @@ Used **only as small visual markers**: 7 px chip dots, 6 px Home tag dots, 3 px 
 | `amber` | `#D9A35B` | Building systems | Energy & technical systems |
 | `redOchre` | `#B4664A` | Carcass, building envelope | Facade & structure |
 | `cerulean` | `#8FD3E0` | Software & Digital Services | Openings & sky |
-
-### Flag colours (`flagColors`)
-
-Used only to draw the EN (UK), NL and FR flags of the language switch on Material Detail. These are flag imagery, never UI colours.
 
 ### Venue map palette (`mapColors`)
 
@@ -106,8 +103,6 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 | `bodyLg` | 16 px / 23 px | 300 | — | Detail description, pin button label (bold) |
 | `tag` | 12 px / 14 px | 700 | — | Detail tags, subcategory chips |
 | `tagLg` | 14 px / 16 px | 700 | — | Card tags, product-group chips |
-| `findLabel` | 14 px / 16 px | 400 | `UPPERCASE`, `+0.56px` | `FIND AT` label in the blue stand block |
-| `findNumber` | 32 px / 36 px | 600 | `+1.28px` | Stand number in the blue stand block |
 
 All text renders through `<AppText variant="…" as="…">` to keep semantic HTML (`h1`, `h2`, `p`, `span`) decoupled from typographic styling.
 
