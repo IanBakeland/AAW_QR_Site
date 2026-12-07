@@ -6,7 +6,7 @@ Central instruction guide for AI coding agents and human contributors working on
 
 ## 1. Project overview
 
-`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), save favourites via simulated Scan & Pin, and navigate to exhibitor stands. The QR code on the A@W touch wall ([TouchWall](https://github.com/IanBakeland/TouchWall)) opens this site with `?room=<code>`; then a picked subcategory or innovation also forms in the visitor's own zone on that wall (`src/state/wall-link.ts`).
+`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), pin them on the exhibitor's Scan & Pin page (the export's `pinUrl`), and navigate to exhibitor stands. The QR code on the A@W touch wall ([TouchWall](https://github.com/IanBakeland/TouchWall)) opens this site with `?room=<code>`; then every innovation the visitor opens also forms in their own place on that wall (categories only browse) (`src/state/wall-link.ts`).
 
 ### Non-negotiable rules (in priority order)
 
@@ -30,7 +30,7 @@ Central instruction guide for AI coding agents and human contributors working on
 | Bottom Sheet | `vaul` | Non-modal 2-snap-point route drawer mounted inside `.app-shell` |
 | Particle Cloud | HTML5 `<canvas>` | Retina DPR-scaled 3-layer sine drift, zero DOM overhead |
 | Data Pipeline | Python 3 + `openpyxl` | `scripts/import-excel.py` compiles `.xlsx` → `src/data/innovations.json`; `scripts/import-wall-ids.py` builds `src/data/wall-ids.json` from the wall's `photos.csv` |
-| Touch wall link | `fetch` → TouchWall's Cloudflare Worker | `GET api/select|product|ping` with room + session id; the wall gets the zones over SSE. No SDK, no new backend |
+| Touch wall link | `fetch` → TouchWall's Cloudflare Worker | `GET api/product|ping` with room + session id; the wall gets the zones over SSE. Answers carry `walls` (walls listening) on Workers deployed after TouchWall `hub.js` added it. No SDK, no new backend |
 
 ---
 
@@ -83,13 +83,15 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   ├── index.ts              # Types, O(1) lookup Maps, search haystacks, edition parser
     │   └── venue.ts              # Illustrative 2-hall floor plan, pre-sorted booths, standRouteInfo()
     ├── state/
-    │   ├── app-state.tsx         # Session context (lang, pinned, results, toast, wall), tap(), navigateBack()
+    │   ├── app-state.tsx         # Session context (lang, results, toast, wall), tap(), navigateBack()
     │   └── wall-link.ts          # Touch wall link: room + session id, select / product / ping, queue retry
     ├── components/
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
-    │   ├── home-welcome.tsx      # Welcome step on Home (from the wall's QR code); its button unlocks tilt on iOS
+    │   ├── home-welcome.tsx      # Welcome step on Home (from the wall's QR code, once per tab / 20 min); its button unlocks tilt on iOS
+    │   ├── wall-status.tsx       # Touch wall link UI: demo + step words, glyph, header indicator, pick notice, info panel (DESIGN §7.1)
+    │   ├── wall-intro.tsx        # Phone → wall particle demonstration (canvas, wall-particles.ts), plays once
     │   ├── tilt.ts               # Phone tilt for Home (deviceorientation, relative, smoothed, iOS prompt)
     │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere sprites
     │   ├── home-field.tsx        # Home cloud: live wall port behind the tags, tag tap = filter event
@@ -113,7 +115,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
 | A data lookup or derived index | `src/data/index.ts` (keep lookups O(1) via module-load `Map`s) |
 | Venue geometry or routing | `src/data/venue.ts` |
 | Cross-page session state | `src/state/app-state.tsx` |
-| Something a visitor's pick should do on the touch wall | Call `wall.showSubcategory()` / `wall.showInnovation()` from `useAppState()` in the event handler (not on page load) |
+| Something a visitor's pick should do on the touch wall | Only materials reach the wall: `wall.showInnovation()` from `useAppState()` (material-detail). Categories and filters never send |
 | A colour, spacing, or type token | Both `src/theme.ts` and `@theme` in `src/index.css`, and document in `DESIGN.md` |
 
 ---
@@ -130,7 +132,6 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
   - Every icon-only button requires an explicit `aria-label`.
 - **React 19 & Hooks rules**:
   - `eslint-plugin-react-hooks` v7 enforces `react-hooks/refs`: **never read or mutate `ref.current` during render**. Read/write refs only inside effects and event handlers, or derive render-time state via `useState`.
-  - Keep `togglePin` reference-stable via `pinnedRef` so toggling one item in the 214-card list only re-renders that card.
 - **QR-safe back navigation**:
   - Always use `navigateBack(navigate, fallbackPath)` from `@/state/app-state` instead of `navigate(-1)` or `window.history.length > 1`. A visitor arriving directly on `/materials/:id` from a QR scanner may have `window.history.length > 1` from earlier tabs; `navigateBack` checks React Router's `history.state.idx > 0` so Back stays inside the app.
 
@@ -139,16 +140,18 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
 ## 6. Important technical constraints & decisions to respect
 
 1. **Content integrity**: Do not edit `src/data/innovations.json` by hand, rewrite truncated titles, or invent exhibitor details. Modify `scripts/import-excel.py` or `data/source/innovations.xlsx` and run `npm run import-data`.
-2. **No client persistence**: Session state (`lang`, `pinned`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested. The one exception is `wall-link.ts`: the wall's room code and an anonymous session id live in `sessionStorage` (per tab), because in-app navigation drops `?room=` and a reload must keep the visitor's zone.
+2. **No client persistence**: Session state (`lang`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested. The exceptions are the touch wall link: the wall's room code and an anonymous session id (`wall-link.ts`) and the time the welcome was dismissed plus whether the first-material panel showed (`home-welcome.tsx`) live in `sessionStorage` (per tab), because in-app navigation drops `?room=`, a reload must keep the visitor's zone, and a returning visitor should not get the welcome again.
 3. **Vaul drawer snap math**: `vaul` computes pixel `snapPoints` against `container.clientHeight` (`translate3d(0, containerHeight - snapPx, 0)`). Keep `Drawer.Content` at `h-full` with its inner wrapper sized to the active snap height (`EXPANDED_SNAP` / `COLLAPSED_SNAP`), and always pass `container={portalContainer}` so the drawer stays inside `.app-shell` on desktop screens.
 4. **Canvas over SVG for particles**: `HomeField` and `WallField` are phone ports of the wall installation (ThreeToTouchDesigner `particles.wgsl`). Keep them on one HTML5 `<canvas>` with the wall's lit-sphere sprite drawn with normal (over) blending into one ImageData (`dot()`), noise baked into coarse `NoiseGrid`s per frame, a `visibilitychange` pause and `prefers-reduced-motion` still frame—no DOM/SVG particles, no WebGPU requirement.
 5. **Below-the-fold list performance**: Keep `.card-deferred` (`content-visibility: auto; contain-intrinsic-size: auto none auto 215px`) and `loading="lazy"` restricted to cards at `index >= 6`; keep `index === 0` eager with `fetchPriority="high"`.
 
 ---
 
-6. **Touch wall protocol belongs to TouchWall**: the routes, the `{ slot, group, product }` answer, the room pattern (`^[A-Za-z0-9_-]{8,64}$`) and the 30 s ping come from TouchWall's `server/hub.js`, `server/zoneSessions.js`, `worker/index.js` and `src/shared/config.js`. Change them there first; never send anything the Worker does not validate. Do not deploy or change the Worker from this repo (it is shared with ThreeToTouchDesigner).
-7. **Wall ids are generated, never hand-edited**: rerun `npm run import-wall-ids` when the Excel export or the wall's photos change. Wall calls happen on taps only, so Back never wipes a visitor's zone; answers overtaken by a newer tap are ignored.
-8. **Edge to edge on phones**: `html.edge` (set in `app.tsx`) scrolls the document by 62 px so Safari 26 draws behind its bars. A new page's `<main>` gets `edge-stage`, its scroller `edge-scroll` or its top / bottom element a bleed (README §8); the resting layout must stay where it is without edge mode. Never let the document itself scroll with a swipe.
+6. **Touch wall protocol belongs to TouchWall**: the routes, the `{ slot, group, product, walls }` answer, the room pattern (`^[A-Za-z0-9_-]{8,64}$`) and the 30 s ping come from TouchWall's `server/hub.js`, `server/zoneSessions.js`, `worker/index.js` and `src/shared/config.js`. Change them there first; never send anything the Worker does not validate. Do not deploy or change the Worker from this repo (it is shared with ThreeToTouchDesigner).
+7. **No zone numbers for visitors**: say *where* (`wallPlaces`, from TouchWall's `ZONE_PLACES` / `ZONE_SLOTS`, copied in `WALL_PLACES`) and *what* (the name the wall shows). Change the places with TouchWall.
+   **Never claim more than the answer says**: the wall UI (`wall-status.tsx`) shows *on the wall* only when the answer's `walls > 0`; a missing `walls` means *sent*, `walls = 0` means the wall is not connected. No timers or guesses stand in for an answer.
+8. **Wall ids are generated, never hand-edited**: rerun `npm run import-wall-ids` when the Excel export or the wall's photos change. Wall calls happen on taps only, so Back never wipes a visitor's zone; answers overtaken by a newer tap are ignored.
+9. **Edge to edge on phones**: `html.edge` (set in `app.tsx`) scrolls the document by 62 px so Safari 26 draws behind its bars. A new page's `<main>` gets `edge-stage`, its scroller `edge-scroll` or its top / bottom element a bleed (README §8); the resting layout must stay where it is without edge mode. Never let the document itself scroll with a swipe.
 
 ## 7. Quality checklist (Definition of Done)
 

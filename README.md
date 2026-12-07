@@ -1,6 +1,6 @@
 # Architect@Work — Mobile Web & QR Visitor App
 
-A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, bookmark favourites via simulated Scan & Pin, and navigate to exhibitor stands. Opened from the QR code on the **A@W touch wall**, every subcategory or product they pick also forms in their own zone on that wall.
+A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, pin them on the exhibitor's Scan & Pin page, and navigate to exhibitor stands. Opened from the QR code on the **A@W touch wall**, every innovation they open also forms in their own place on that wall.
 
 | | |
 |---|---|
@@ -21,8 +21,8 @@ The application translates the Figma wireframes (**"07 · Wireframes → prototy
 | Route | Screen | Experience |
 |---|---|---|
 | `/` | **Home** | Live 60–120 fps HTML5 `<canvas>` port of the material wall's particle cloud (product-photo colours), over the tag network of the 15 subcategories. Opened from the wall's QR code, a short welcome step explains the link with the wall first. Tilting the phone leans the web and the cloud a little. |
-| `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts, and one-tap Scan & Pin on cards. |
-| `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, Scan & Pin CTA, other innovations at the same stand, and Previous/Next result paging. |
+| `/materials` | **Material list** | Instant search (title, exhibitor, subcategory, description, stand), product-group chips, subcategory filters with live counts and the card list. |
+| `/materials/:id` | **Material detail** | Native CSS scroll-snap photo carousel, scroll-linked sticky header, `EN | NL | FR` language toggle, expandable descriptions, a **Scan & Pin** link to the exhibitor's page on the A@W site, other innovations at the same stand, and Previous/Next result paging. |
 | `/stand/:stand` | **Stand finder** | Interactive 3D isometric / 2D top-down SVG venue map with 1-finger pan and 2-finger pinch-to-zoom, paired with a draggable 2-snap-point route sheet. |
 
 ### The touch wall link
@@ -31,11 +31,10 @@ The wall installation ([TouchWall](https://github.com/IanBakeland/TouchWall): 40
 
 | Visitor action | On the wall |
 |---|---|
-| Taps a subcategory tag on Home, or a subcategory chip in the list | That subcategory's innovations gather in the visitor's zone (one of six) |
-| Opens an innovation | That product forms sharply in the zone |
-| Picks a product group only, or **All** | The visitor leaves the wall and frees the zone (a zone always shows one subcategory) |
+| Opens an innovation | That product forms sharply in the visitor's place (one of six) |
+| Taps a Home tag or a filter chip | Nothing: categories only browse; the wall shows materials |
 
-A short toast confirms each step: *On the wall in zone 03*, *All zones busy, you're next* (the site asks again every 3 s), or *Can't reach the wall*. Opened without a room (a typed URL, a shared link), the site works exactly as before and sends nothing.
+Opened from the wall's QR code, Home starts with a few-second demonstration: the phone's pick flies to the wall as particles and forms there. The first material opens the same demonstration with the visitor's own material at its own place; every later one gets a notice at the bottom with what was picked (as the wall names it) and where: from *Sending to the wall…* to *Now on the wall, left* (a wall is listening), *Sent to the wall, left* (the Worker does not say), *Sent, but the wall isn't connected right now*, *The wall is full, you're next* (the site asks again every 3 s), or *Can't reach the wall*. No zone numbers: the wall's six places are named by where they sit (far left … far right). A small indicator right of A@W keeps that place in view and replays the demonstration with the visitor's own pick (DESIGN.md §7.1). Opened without a room (a typed URL, a shared link), the site works exactly as before and sends nothing.
 
 ---
 
@@ -68,7 +67,7 @@ flowchart LR
   JSON --> DATA["src/data/index.ts\n(O(1) Maps + search index)"]
   VENUE["src/data/venue.ts\n(2-hall plan + cached routes)"] --> ISOMAP["src/components/iso-map.tsx"]
   TOKENS["src/theme.ts + src/index.css\n(@theme brand tokens)"] --> COMP["src/components/*"]
-  STATE["src/state/app-state.tsx\n(lang, pinned, results, toast)"] --> PAGES["src/pages/*"]
+  STATE["src/state/app-state.tsx\n(lang, results, toast, wall)"] --> PAGES["src/pages/*"]
   DATA --> PAGES
   VENUE --> PAGES
   COMP --> PAGES
@@ -85,8 +84,8 @@ flowchart LR
 1. **Build-time data compilation**: `scripts/import-excel.py` validates column headers in `innovations.xlsx`, strips exact duplicate rows (10 in the Frankfurt export), rewrites `http://` image URLs to `https://`, and outputs `src/data/innovations.json`.
 2. **Pre-indexed data layer (`src/data/index.ts`)**: At startup, all 214 items are indexed once into JavaScript `Map` structures (`byId`, `atStand`, `categoryOf`, `subcategoriesOf`, EN/NL/FR category/subcategory labels, and lowercase EN/NL/FR search haystacks). Every runtime lookup runs in **O(1)** time.
 3. **Decoupled venue model (`src/data/venue.ts`)**: Computes the illustrative two-hall floor plan, pre-sorts booth blocks in isometric painter's order, and caches `standRouteInfo(stand)` results—completely separated from the `<svg>` renderer in `src/components/iso-map.tsx`.
-4. **Session state (`src/state/app-state.tsx`)**: A single `AppStateProvider` holds `lang`, `pinned`, `results` (for Previous/Next paging on detail), and `toast()`. Nothing is stored in `localStorage` so shared demo phones reset cleanly on reload.
-5. **Touch wall link (`src/state/wall-link.ts`)**: The wall and the phones never talk directly. Both use the phone server of the wall project, a Cloudflare Worker with one Durable Object per room: phones send `GET api/select?g=`, `api/product?p=` and `api/ping` with the room and an anonymous session id, and the wall listens to a Server-Sent Events stream of the six zones. The wall knows products by their row in its photo library (subcategory 0–24, photo 0–212), so `src/data/wall-ids.json` maps this site's ids to the wall's (generated, see §5).
+4. **Session state (`src/state/app-state.tsx`)**: A single `AppStateProvider` holds `lang`, `results` (for Previous/Next paging on detail), and `toast()`. Nothing is stored in `localStorage` so shared demo phones reset cleanly on reload.
+5. **Touch wall link (`src/state/wall-link.ts`)**: The wall and the phones never talk directly. Both use the phone server of the wall project, a Cloudflare Worker with one Durable Object per room: phones send `GET api/product?p=` and `api/ping` with the room and an anonymous session id, and the wall listens to a Server-Sent Events stream of the six zones. The wall knows products by their row in its photo library (subcategory 0–24, photo 0–212), so `src/data/wall-ids.json` maps this site's ids to the wall's (generated, see §5).
 6. **Directional router (`src/app.tsx`)**: Tracks route depth (`Home 0 → List 1 → Detail 2 → Stand 3`) to coordinate vertical sheet slides (`Home ↔ List`), horizontal push/pop transitions (`List ↔ Detail ↔ Stand`), and idle-time prefetching of the lazy `StandFinderPage` chunk.
 
 ---
@@ -245,14 +244,14 @@ The live site is built and published by GitHub Actions (`.github/workflows/pages
 - **On taps, not on page loads**: the zone changes only when the visitor does something (tag, chip, opening a product). Going back to the list therefore never wipes the product they just formed.
 - **The newest tap wins**: answers can arrive out of order on mobile networks; an answer that a newer tap overtook is ignored.
 - **`sessionStorage` for the room and session id**: in-app navigation drops `?room=` from the URL and a reload must keep the visitor's zone, but a closed tab or a shared test phone must start clean, so the ids live per tab and never in `localStorage`.
-- **Toast instead of a permanent zone badge**: the existing toast already confirms actions; a permanent badge would compete with the Figma layout on four different screens.
+- **A small zone indicator after all** (replaces *toast instead of a permanent zone badge*): user tests showed visitors did not see that the site steers the wall once the toast was gone. The indicator sits in the header's empty right side, one glyph and one word, so it does not compete with the Figma layout; the pick notice replaced the wall toasts.
 - **Limitation, no internet**: this site is on HTTPS (GitHub Pages) and cannot call a wall server on the venue's local network (browsers block it as mixed content). Without internet, TouchWall falls back to its own local phone page; see TouchWall's README §8.
 
 ### Why Home's tilt works this way
 
 - **`deviceorientation`, not `devicemotion`**: angles mean the same on iOS and Android; the signs of `devicemotion` differ per platform.
 - **Relative to how the phone is held**: the rest position follows the phone within a few seconds, so the web leans when the visitor moves and always settles back into its designed layout.
-- **Never in the way of a tap**: the lean freezes while a finger is down. Safari only shows its motion-sensor prompt in response to a tap, never on page load, so the welcome step's button ("Enter the network") asks for it; a category tap never brings up a dialog. Without the welcome (a link without `?room=`), a tap beside the tags asks instead. Android Chrome sends data without a prompt.
+- **Never in the way of a tap**: the lean freezes while a finger is down. Safari only shows its motion-sensor prompt in response to a tap, never on page load, so the welcome step's button ("Start exploring") asks for it; a category tap never brings up a dialog. Without the welcome (a link without `?room=`), a tap beside the tags asks instead. Android Chrome sends data without a prompt.
 - **No React render per frame**: the transforms and the line are written to the DOM in one `requestAnimationFrame` loop; the particles read the same smoothed value inside their own loop.
 
 ### Edge to edge: the site behind Safari's bars
@@ -273,7 +272,7 @@ On iPhone, Safari 26 shows a page behind its status bar (Dynamic Island) and its
 ### Content limitations & honest markers
 
 - **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 1, `106+` → Hall 2). Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
-- **Simulated Scan & Pin**: The export contains one Scan & Pin URL per *exhibitor* (`pinUrl`), not per product. Pinning is simulated in session state with toast confirmation and progressive haptics.
+- **Scan & Pin**: The detail page's Scan & Pin button opens the exhibitor's `pinUrl` from the export (A@W's lead site, a new tab). The export has one link per *exhibitor*, not per product. The site keeps no pin state of its own: it cannot see whether the visitor pinned there.
 - **Trilingual EN | NL | FR localization + device locale detection**: Automatically detects `en`, `nl`, or `fr` from `navigator.languages` (defaulting to `en`) and translates both UI chrome and the 214 product titles, descriptions, categories, and subcategories across the entire app.
 - **Verbatim source titles**: Truncated titles in the Excel source (e.g. `"…ANTI-GLARE CON"`) are displayed unaltered.
 
@@ -296,7 +295,7 @@ npm run build       # Verifies full production build
 - `python3 -m py_compile scripts/import-excel.py`: Verified data import pipeline syntax.
 - Dataset edge-case check across all 214 items (including index-qualified slide keys for duplicate image URLs on item `94-195`).
 - **Home layout and tilt** (headless Chromium): no tag overlaps or crosses the screen edge at 390 × 844 and 375 × 667; with simulated orientation events the tags lean up to 24 px, never touch each other or come within 6 px of the screen edge at full tilt (390 × 844, 375 × 667, 360 × 780), stay put while a finger is down, and drift back once the phone is held still; 0 console errors. Real phones (sensor feel, the iOS prompt) still need a hand test.
-- **Touch wall link, end to end** (headless Chromium driven over the DevTools protocol, against the live Worker with a throwaway room, while listening to the same event stream the wall listens to): a Home tag sends `select` and the wall's stream shows that subcategory in zone 01; opening an innovation sends `product` with the right photo id; **All** frees the zone; with six other phones on the wall the toast says *All zones busy, you're next* and the zone (04) arrives about 6 s after one is freed (2.5 s fade + 3 s retry); the room survives a reload without `?room=`; without a room the site makes no request at all; 0 console errors.
+- **Touch wall link, end to end** (headless Chromium driven over the DevTools protocol, against the live Worker with a throwaway room, while listening to the same event stream the wall listens to): opening an innovation sends `product` with the right photo id (Home tags and **All** sent `select` before categories stopped steering the wall); with six other phones on the wall the toast says *All zones busy, you're next* and the zone (04) arrives about 6 s after one is freed (2.5 s fade + 3 s retry); the room survives a reload without `?room=`; without a room the site makes no request at all; 0 console errors.
 
 ### Known testing limitations
 - The wall link was checked against the wall's event stream, not by looking at the particles on a running wall (the wall code that turns that stream into zones did not change).
@@ -308,10 +307,9 @@ npm run build       # Verifies full production build
 
 - **Below-the-fold list optimization**: Following **Modern Web Guidance**, cards from index `6` onward apply `content-visibility: auto` paired with `contain-intrinsic-size: auto none auto 172px` and `loading="lazy"`, while index `0` elevates LCP priority with `fetchPriority="high"`.
 - **QR-safe back buttons**: Visitors scanning a QR code directly to `/materials/:id` or `/stand/:stand` often have `window.history.length > 1` from previous websites in the same tab. `navigateBack()` inspects React Router's internal `window.history.state.idx` so clicking Back falls back to `/materials` or `/` instead of leaving the site.
-- **Valid HTML5 card semantics**: `MaterialCard` uses a stretched CSS `::after` overlay on the title `<Link>` inside `<article>` rather than wrapping the whole card in `<a>`, keeping the Scan & Pin `<button>` as a valid sibling for screen readers and keyboard navigation.
+- **Valid HTML5 card semantics**: `MaterialCard` uses a stretched CSS `::after` overlay on the title `<Link>` inside `<article>` rather than wrapping the whole card in `<a>`, so the whole card stays one link for screen readers and keyboard navigation.
 - **Future improvements**:
   - Replace illustrative booth coordinates in `src/data/venue.ts` once official Frankfurt CAD/JSON stand coordinates are available.
-  - Connect `pinUrl` or an in-browser WebRTC QR scanner to the live A@W Scan & Pin API.
   - Localize static UI labels into German alongside product content.
 
 ---

@@ -51,10 +51,11 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 Use `accent` **exclusively** for:
 - Edition city (`KORTRIJK`) on Home and Material List
 - Target stand block on the 3D/2D venue map
-- Pinned state (filled pin icon, `"Pinned via Scan & Pin"` button)
+- The **Scan & Pin** link on the detail page: `accent` block with a `2 px` white bar (like *Find at*), `Scan & Pin` in bold, `ARCHITECT@WORK WEBSITE` as a `label`, and the box-with-arrow glyph for "leaves the site" (*Find at*'s ↗ stays in-app). It opens the exhibitor's `pinUrl` in a new tab; no pinned state is faked
 - `<Placeholder>` bold white non-source values
 - Brand `>>>` chevrons on the wayfinding link
 - Active subcategory underline, `"Read more"` toggle, and `:active` press state on Home tags
+- The visitor's pick on the wall glyph and the wall notice frame, **only** when a wall has the pick; the selection frame in the phone → wall demonstration
 
 Primary action buttons are always white (`paper`), never blue.
 
@@ -129,7 +130,7 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 ## 5. Component design principles
 
 - **Primitives (`src/components/ui.tsx`)**: Stateless, token-driven building blocks (`AppText`, `Icon`, `Logo`, `IconButton`, `Chip`, `Tag`, `Button`, `ExampleBadge`, `Placeholder`, `Chevrons`).
-- **`MaterialCard` (`src/components/material-card.tsx`)**: Uses a semantic `<article>` with a stretched `<Link>` overlay on the heading and a sibling `<IconButton>` for Scan & Pin—avoiding invalid nested `<button>`-inside-`<a>` markup while keeping the full card clickable.
+- **`MaterialCard` (`src/components/material-card.tsx`)**: Uses a semantic `<article>` with a stretched `<Link>` overlay on the heading, so the full card is clickable without wrapping it in `<a>`. Scan & Pin lives on the detail page only.
 - **`HomeField` / `WallField` (`src/components/home-field.tsx`, `wall-field.tsx`)**: Phone ports of the material wall particle system. Particle colours come from the real product photos (`particle-palettes.json`), never from invented colours. Particles are drawn like the wall: small lit spheres with normal (over) blending, dense and concentrated, not an additive glow. Home: four drifting forms in the lower half (the more colourful half of the photos), layered over the tags with `mix-blend-mode: lighten` so the white tags stay white and their labels take the particle colours; a tag tap gathers that subcategory's photos into a formation at the tag; the forms lean with the phone's tilt (up to 10 % of the screen width), always still rising. Overview header: occasional single fragments drifting corner to corner; a filter pick sends one at once.
 - **`ImageCarousel` (`src/components/image-carousel.tsx`)**: Built on native CSS `scroll-snap-type: x mandatory` and `overscroll-behavior-x: contain` for authentic touch momentum, paired with accessible slide markers and `scrollend` announcements.
 - **`IsoMap` (`src/components/iso-map.tsx`)**: Pure vector `<svg>` renderer separated from the floor-plan model in `src/data/venue.ts`.
@@ -155,7 +156,7 @@ Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [
 | List ↔ Detail ↔ Stand | Motion horizontal iOS push/pop (`x: '24%' ↔ '0%'`) | `260 ms`, `[0.32, 0.72, 0, 1]` |
 | Detail Previous / Next | Motion cross-fade + component key reset | `160 ms` |
 | Home particle cloud | `<canvas>` fade-in + 3-layer sine drift | `1.4 s` fade; `5.2 / 6.9 / 8.6 s` half-periods |
-| Home welcome (`home-welcome.tsx`) | Only when opened from the wall's QR code, once per page load: `A@W TOUCH WALL` label, a two-line display title, two lines of body copy and one white `paper` button with `»»»` (accent on press). The tag web, line and chevrons wait underneath (`opacity: 0`, `inert`) and fade in after the tap. The tap also lets iOS ask for the motion sensor | `600 ms` rise in after `250 ms`, `300 ms` out, web `700 ms` fade |
+| Home welcome (`home-welcome.tsx`) | Only when opened from the wall's QR code: once per tab (`sessionStorage`), again after 20 min. the phone → wall demonstration (WallDemo, §7.1) with its three step words, `LINKED TO THE TOUCH WALL` label, a two-line display title (`text-wrap: balance`), one line of body copy and one white `paper` button with `»»»` (accent on press). The tag web, line and chevrons wait underneath (`opacity: 0`, `inert`) and fade in after the tap. The tap also lets iOS ask for the motion sensor | `600 ms` rise in after `250 ms`, `300 ms` out, web `700 ms` fade |
 | Home tilt (`tilt.ts`) | `deviceorientation`, relative to how the phone is held, low-passed. Tags lean by their depth (max `28 px`; tags near a screen edge at most depth `0.7`, so they never touch it), the line follows its tags, the particle forms lean further (`10 %` of the width, nearer layer). Frozen while a finger is down so a tag never slides from under it; iOS asks for the sensor on the welcome button (or a tap beside the tags), never on a tag | `14°` = full lean, `0.2 s` smoothing, rest position follows in `8 s` |
 | Overview header bar | The «« / A@W bar scrolls up by its top margin while A@W shrinks to `65 %` and «« to `80 %` (centred) and a `bg` backdrop fades in, then sticks `56 px` tall; the filter line sticks right under it on `bg`, with a `16 px` fade over the cards | Linear with scroll over the bar's top margin (`≈ 42 px`) |
 | Detail header tone | «« and A@W turn `ink` over a light photo (mean linear luminance of the photo's colour-grid cells under the header `> 0.4`); first photo only, other slides keep white | `300 ms` colour fade |
@@ -163,8 +164,38 @@ Map floor labels for unverified halls also include brackets (`HALL [1]`, `HALL [
 | Stand map pan / zoom | `@use-gesture/react` 1:1 drag/pinch + Motion `animate` spring | `stiffness: 320, damping: 28` |
 | Stand route drawer | `vaul` non-modal bottom sheet (`196px` / `388px` snap points) | Native Vaul cubic-bezier + drag physics |
 | Toast feedback | Motion `AnimatePresence` fade + `12 px` rise | `180 ms` in, `1.8 s` hold, `240 ms` out |
-| Touch wall feedback | The same toast, only when opened from the wall's QR code: *On the wall in zone 03* after every pick, *All zones busy, you're next* while queued (then the zone when it arrives), *Can't reach the wall* when a tap fails. Zone numbers are two digits, exactly as on the wall's zone tags. Leaving the wall (**All**) shows nothing. | Answer from the Worker, usually `< 500 ms` |
+| Touch wall link | See §7.1 | Answer from the Worker, usually `< 500 ms` |
 | Haptics | `navigator.vibrate` progressive enhancement via `tap()` | `8 ms` tick (`select`), `[12,30,18]` (`success`) |
+
+### 7.1 Touch wall link (`wall-status.tsx`, `wall-intro.tsx`)
+
+User tests showed visitors did not see that the site steers the wall, and that *zone 03* meant
+nothing to them. Principle: show, don't tell. One flow, one visual language, only when the site
+was opened from the wall's QR code (nothing changes without `?room=`):
+
+1. **Welcome demonstration** on Home, one screen, the button there from the start (skip = start): a phone whose screen shows a real product photo as particles is selected (accent frame), its particles arc over to a plane of the wall and settle into a formation there, like a pick forms on the wall. About 2.8 s, then 3.5 s of calm breathing and the loop stops; tap it to play again. Three step words under it light up with it (`01 CHOOSE · 02 SEND · 03 SEE IT ON THE WALL`, brandbook index style); then *Your picks shape the wall* and one line. The words only name what the animation shows.
+2. **Hint, once, where picking starts**: Home's intro becomes *Find a material and watch it appear on the touch wall*; the overview shows one `small` `muted` line under *Innovations*. Never on every card. **Only a material steers the wall**: opening an innovation sends it; Home tags and filter chips only browse (their particle feedback, HomeField and WallField, stays as site-only motion). Visitors read a category on the wall as "not mine".
+3. **First material → WallInfo**: the first innovation that reaches a place opens WallInfo (4) by itself instead of the notice, so the visitor sees their own material fly to their own place right when it matters. Once per visitor: `sessionStorage`, reset with the welcome.
+4. **Every later pick → notice** at the bottom (thumb zone): a black card with a `1 px` hairline (the brandbook's *Code* frame), the wall glyph, *what* was picked as the wall writes it (`label`, English source name or product title), *where* it is (`bodyStrong`: *Now on the wall, left*) and the brand `>>>` chevrons. While sending, the pick glides into the glyph and the chevrons pulse; the frame and chevrons turn `accent` only when a wall has the pick. Stays `2.6 s` after the answer, never stacks.
+5. **Header indicator**, right of A@W (`BrandHeader`, and top right on Home): the wall glyph and one `label` word, the place (*LEFT*) or the state. Tap = **WallInfo**: the same demonstration with the visitor's **own** pick (its photo colours) at its **own** place, the welcome copy and the current status. Escape / scrim / button close it.
+
+**Places, not zones**: the wall has six places for phones (TouchWall `ZONE_SLOTS`), named by where they sit across the image: *far left, left, centre, centre right, right, far right* (`wallPlaces`, slot order, TouchWall `ZONE_PLACES`). The wall's tag shows the pick's name, the phone says where: together they find it. **Wall glyph**: the wall as an 8 : 5 card (brandbook 06 · Cards); the pick is a small card at its real place. **Demonstration**: one plane in the brand's card perspective (`16°`), thin white outlines, the wall's particle language (`wall-particles.ts`: photo colour grids, formationPoint, lit-sphere sprite), 520 + 900 particles on a 300 × 190 canvas, drawn on the CPU only for those few seconds. It is a demonstration, never a live preview: the site does not see the wall's image.
+
+**Honest states** (from real Worker answers only, `wall-link.ts`):
+
+| Answer | Indicator | Sentence | Colour |
+|---|---|---|---|
+| no pick yet / place expired | `TOUCH WALL` | Nothing picked yet | outline |
+| request on its way | `SENDING` | Sending to the wall… | pick gliding in |
+| place, `walls > 0` | `LEFT` | Now on the wall, left | `accent` pick + frame |
+| place, `walls` missing (older Worker) | `LEFT` | Sent to the wall, left | white pick |
+| place, `walls = 0` | `WALL OFF` | Sent, but the wall isn't connected right now | dimmed |
+| all six places taken | `NEXT IN LINE` | The wall is full, you're next | dashed outline |
+| no answer | `OFFLINE` | Can't reach the wall | dimmed |
+
+"On the wall" means the server wrote the pick to at least one connected wall before it answered; the site cannot see the pixels. The wall does not confirm what it drew.
+
+**Checking it with visitors** (people who never saw the installation, no explanation): scan the QR code; say what the site is connected to; say what the animation shows; browse; open a material (the panel opens by itself); say in their own words what happens on the wall and where to look; keep browsing without help. Watch whether they get it without reading. Success = understanding, not whether they like the look.
 
 All animations honour `prefers-reduced-motion: reduce`: route transitions become instant, smooth carousel scrolling switches to `auto`, Home ignores tilt, and the `<canvas>` particle field renders a single crisp static frame with no continuous `requestAnimationFrame` loop.
 
@@ -187,7 +218,7 @@ All animations honour `prefers-reduced-motion: reduce`: route transitions become
 - **Keyboard & focus**: `:focus-visible` renders a `2 px solid #FFFFFF` outline (`> 18:1` contrast on dark surfaces). The search input illuminates its full container border (`focus-within:border-paper`).
 - **Colour independence (WCAG 1.4.1)**: Active carousel dots expand from `7 px` circles into `16 × 7 px` pills, active subcategories add a `2 px` bottom border, and completed route steps switch from numbers to check icons.
 - **Contrast**: Body copy (`#E8ECEF` on `#0A0A0C`) exceeds `16:1`; secondary `muted` copy exceeds `7:1`.
-- **Screen readers**: Live `role="status" aria-live="polite"` regions announce Scan & Pin and touch wall toasts and settled carousel slide changes.
+- **Screen readers**: Live `role="status" aria-live="polite"` regions announce toasts, the touch wall notice and settled carousel slide changes. The wall indicator's label reads the full status sentence; WallInfo is a labelled `dialog`.
 
 ---
 
