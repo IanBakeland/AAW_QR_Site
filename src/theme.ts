@@ -95,8 +95,6 @@ export const type = {
   bodyLg: t(16, 23, 300), // detail description (line-height 1.45)
   tag: t(12, 14, 700), // detail tags
   tagLg: t(14, 16, 700), // card tags + filter chips
-  findLabel: t(14, 16, 400, { textTransform: 'uppercase', letterSpacing: '0.56px' }),
-  findNumber: t(32, 36, 600, { letterSpacing: '1.28px' }),
 } as const;
 
 export type TypeVariant = keyof typeof type;

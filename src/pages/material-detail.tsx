@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ImageCarousel } from '@/components/image-carousel';
 import { MaterialCard } from '@/components/material-card';
 import { AppText, BrandHeader, Button, LanguageFlagSwitch, PinGlyph, Tag } from '@/components/ui';
-import { atStand, byId, type Innovation, localizedCategory, UI_COPY } from '@/data';
+import { atStand, byId, type Innovation, type Lang, localizedCategory, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors } from '@/theme';
 
@@ -102,7 +102,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
           title={item.title[lang]}
           height={`calc(${px(421)} + var(--edge-top, 0px))`}
           lang={lang}
-          dotsBottom={`calc(${px(421 - 268.5)} - 6px)`}
+          dotsBottom={`calc(${px(421 - 281)} + 66px)`} // above the map button
           onSlide={setSlide}
         />
       </div>
@@ -122,7 +122,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
         <BrandHeader onBack={goBack} backLabel={t.back} homeLabel={t.toHome} dark={lightFirst && slide === 0} />
       </div>
 
-      <FindAtLink item={item} label={t.findAt} ariaLabel={t.findAtStand(item.stand)} />
+      <RouteLink item={item} lang={lang} />
 
       {/* Figma "Rectangle 24": open white bracket; the panel covers its top and right edges. */}
       <div
@@ -216,51 +216,54 @@ function MaterialDetailView({ item }: { item: Innovation }) {
 }
 
 /** Figma "Rectangle 31": blue block with a white rule, "FIND AT", the stand number and a ↗ arrow. */
-function FindAtLink({ item, label, ariaLabel }: { item: Innovation; label: string; ariaLabel: string }) {
+/**
+ * The way to the stand. User tests: "Find at 112" read as a label; a full-width bar then shouted.
+ * Now a small button floating on the photo just above the panel: accent fill (the site's action
+ * colour), a pin and two words that say what a tap does, a soft shadow that lifts it off the
+ * photo, square corners like every tag and card here. No stand number: the panel shows it right
+ * below. The whole button is the link; it opens the floor plan with this stand as the destination.
+ */
+function RouteLink({ item, lang }: { item: Innovation; lang: Lang }) {
+  const t = UI_COPY[lang];
   return (
     <Link
       to={`/stand/${item.stand}?from=${encodeURIComponent(item.id)}`}
       onClick={() => tap()}
-      aria-label={ariaLabel}
-      className="absolute z-30 flex h-[71px] min-w-[115px] items-stretch gap-[7px] bg-accent py-3 pr-4 pl-3 no-underline transition-opacity duration-100 hover:opacity-92 active:opacity-70"
-      style={{ right: px(21), top: px(197) }}
+      aria-label={t.routeAria(item.stand)}
+      className="group absolute z-30 flex h-[44px] -translate-y-full items-center gap-2 bg-accent pr-4 pl-3 no-underline shadow-[0_6px_18px_rgba(0,0,0,0.4)] transition-[scale,filter,box-shadow] duration-100 hover:shadow-[0_8px_22px_rgba(0,0,0,0.5)] hover:brightness-110 active:scale-[0.96] active:shadow-[0_2px_6px_rgba(0,0,0,0.4)] active:brightness-90 select-none"
+      style={{ right: px(20), top: `calc(${px(281)} - 12px)` }}
     >
-      <span aria-hidden="true" className="w-0.5 shrink-0 bg-paper" />
-      <span className="flex flex-col justify-between">
-        <AppText variant="findLabel" className="-mt-[3px] whitespace-nowrap">
-          {label}
-        </AppText>
-        <span className="flex items-end gap-2">
-          <AppText variant="findNumber" className="-mb-1.5">
-            {item.stand}
-          </AppText>
-          <FindAtArrow />
-        </span>
+      <MapPinGlyph />
+      <AppText variant="bodyStrong" className="whitespace-nowrap" style={{ fontWeight: 700 }}>
+        {t.findOnMap}
+      </AppText>
+      <span className="ml-1.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-active:translate-x-0.5 group-active:-translate-y-0.5">
+        <GoArrow />
       </span>
     </Link>
   );
 }
 
-/** Figma "Vector 24" + "Line 2": the ↗ arrow, rebuilt from the frame's own stroke paths and rotations. */
-function FindAtArrow() {
+/** The small ↗ at the end: "this goes somewhere", the cue that makes it read as a button. */
+function GoArrow() {
   return (
-    <svg width={30} height={28} viewBox="2 2 32 30" aria-hidden="true" className="mb-0.5 shrink-0 overflow-visible">
-      <line
-        x1={-14.01}
-        x2={14.01}
-        y1={0}
-        y2={0}
-        transform="translate(14.5 22) rotate(-34.82)"
-        stroke={colors.text}
-        strokeWidth={3}
-      />
+    <svg width={11} height={11} viewBox="0 0 11 11" aria-hidden="true" className="block">
+      <path d="M1.5 9.5l8-8M3.5 1.5h6v6" stroke={colors.text} strokeWidth={1.8} fill="none" />
+    </svg>
+  );
+}
+
+function MapPinGlyph() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">
       <path
-        d="M1.14406 0.970112L10.4488 11.9433L19.4328 0.970112"
-        transform="translate(22.7 14.64) rotate(-124.62) translate(-10.297 -7.143)"
+        d="M9 16.5s-5.25-5-5.25-9a5.25 5.25 0 0 1 10.5 0c0 4-5.25 9-5.25 9z"
         stroke={colors.text}
-        strokeWidth={3}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
         fill="none"
       />
+      <circle cx={9} cy={7.5} r={1.9} fill={colors.text} />
     </svg>
   );
 }

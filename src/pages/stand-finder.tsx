@@ -174,15 +174,19 @@ export function StandFinderPage() {
           backLabel={t.back}
           homeLabel={t.toHome}
         />
+        {/* The destination in the button's own words ("Route to"), so the tap's result is obvious */}
         <div className="mt-6 px-3">
+          <AppText as="h1" variant="hero">
+            <AppText as="span" variant="label" className="mb-1 block" style={{ opacity: 0.78 }}>
+              {t.routeTo}
+            </AppText>
+            {t.standTag(stand)}
+          </AppText>
           {exhibitor ? (
-            <AppText as="div" variant="exhibitor" lines={1}>
+            <AppText as="div" variant="exhibitor" lines={1} className="mt-1">
               {exhibitor}
             </AppText>
           ) : null}
-          <AppText as="h1" variant="hero" className="mt-1">
-            {t.standTag(stand)}
-          </AppText>
         </div>
       </header>
 
