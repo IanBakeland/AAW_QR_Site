@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react';
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { HomeField, type HomePulse } from '@/components/home-field';
 import { HomeWelcome, shouldWelcome } from '@/components/home-welcome';
@@ -68,8 +68,6 @@ const LINE: [number, number, number][] = [
 
 const subCounts = countBy((i) => i.subcategory.en);
 const idsOfSub = (sub: string) => innovations.filter((i) => i.subcategory.en === sub).map((i) => i.id);
-// the filter event gathers at the tag and rises out of the screen before the overview opens
-const PULSE_TO_NAVIGATE_MS = 1100;
 
 /** Line vertices in px for a stage scale; `lean(k)` = the current offset of tag k. */
 function linePoints(sx: number, sy: number, k: number, lean: (tag: number) => [number, number]) {
@@ -84,9 +82,7 @@ function linePoints(sx: number, sy: number, k: number, lean: (tag: number) => [n
 const noLean = (): [number, number] => [0, 0];
 
 export function HomePage() {
-  const navigate = useNavigate();
   const [pulse, setPulse] = useState<HomePulse>(null);
-  const [leaving, setLeaving] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
   const lineRef = useRef<SVGPolylineElement | null>(null);
   const tagRefs = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -174,18 +170,6 @@ export function HomePage() {
       ids: idsOfSub(sub),
     }));
 
-  const openSub = (e: MouseEvent<HTMLAnchorElement>, sub: string) => {
-    tap();
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // new tab / window and reduced motion: plain link behaviour
-    if (reduced || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
-    if (leaving) return;
-    setLeaving(sub);
-    pulseAt(sub, e.currentTarget);
-    window.setTimeout(() => navigate(`/materials?sub=${encodeURIComponent(sub)}`), PULSE_TO_NAVIGATE_MS);
-  };
-
   const fs = (px: number) => `${(px * k).toFixed(2)}px`;
   // while the welcome is up, the web waits underneath: hidden, and out of reach of taps and focus
   const reveal = `transition-opacity duration-700 ${welcome ? 'opacity-0' : 'opacity-100'}`;
@@ -224,7 +208,6 @@ export function HomePage() {
 
           <nav aria-label={COPY.subcategoriesNav} className={`absolute inset-0 ${reveal}`} inert={welcome}>
             {TAGS.map(([sub, x, y, w], i) => {
-              const active = leaving === sub;
               return (
                 <Link
                   key={sub}
@@ -232,18 +215,18 @@ export function HomePage() {
                     tagRefs.current[i] = el;
                   }}
                   to={`/materials?sub=${encodeURIComponent(sub)}`}
-                  onClick={(e) => openSub(e, sub)}
+                  // a tag is a plain link: the list opens at once (it used to wait 1.1 s for a particle
+                  // launch that stood for "sent to the wall"; categories no longer go to the wall)
+                  onClick={() => tap()}
                   onPointerEnter={(e) => {
-                    if (e.pointerType === 'mouse' && !leaving) pulseAt(sub, e.currentTarget);
+                    if (e.pointerType === 'mouse') pulseAt(sub, e.currentTarget);
                   }}
                   aria-label={`${sub}, ${COPY.innovationsCount(subCounts[sub] ?? 0)}`}
-                  className={`group absolute flex items-center justify-center no-underline transition-colors duration-75 hover:bg-accent active:bg-accent ${
-                    active ? 'bg-accent' : 'bg-paper'
-                  }`}
+                  className="group absolute flex items-center justify-center bg-paper no-underline transition-colors duration-75 hover:bg-accent active:bg-accent"
                   style={{ left: x * sx, top: y * sy, minWidth: w * k, height: TAG_H * k, paddingInline: 10 * k }}
                 >
                   <span
-                    className={`whitespace-nowrap group-hover:text-paper group-active:text-paper ${active ? 'text-paper' : 'text-ink'}`}
+                    className="whitespace-nowrap text-ink group-hover:text-paper group-active:text-paper"
                     style={{ ...type.cardHeading, fontSize: fs(16), lineHeight: fs(18) }}
                   >
                     {sub}
