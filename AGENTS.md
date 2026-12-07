@@ -94,7 +94,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   ├── wall-intro.tsx        # Phone → wall particle demonstration (canvas, wall-particles.ts), plays once
     │   ├── tilt.ts               # Phone tilt for Home (deviceorientation, relative, smoothed, iOS prompt)
     │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere sprites
-    │   ├── home-field.tsx        # Home cloud: live wall port behind the tags, tag tap = filter event
+    │   ├── home-field.tsx        # Home cloud: live wall port behind the tags, tag hover = filter event
     │   ├── wall-field.tsx        # Live canvas port of the material wall in the overview header (photo colours, filter events)
     │   ├── image-carousel.tsx    # Native CSS scroll-snap hero gallery with scrollend sync
     │   └── iso-map.tsx           # Memoized 3D/2D SVG venue map renderer
