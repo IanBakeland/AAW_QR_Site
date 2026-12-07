@@ -71,9 +71,8 @@ export function MaterialDetailPage() {
  */
 function MaterialDetailView({ item }: { item: Innovation }) {
   const navigate = useNavigate();
-  const { lang, setLang, pinned, togglePin, wall } = useAppState();
+  const { lang, setLang, wall } = useAppState();
   const t = UI_COPY[lang];
-  const isPinned = pinned.has(item.id);
   const more = atStand(item.stand).filter((i) => i.id !== item.id);
 
   // Opening an innovation forms it in the visitor's zone on the touch wall.
@@ -173,18 +172,29 @@ function MaterialDetailView({ item }: { item: Innovation }) {
             {item.description[lang]}
           </AppText>
 
-          <button
-            type="button"
-            aria-pressed={isPinned}
-            onClick={() => togglePin(item.id)}
-            className="mt-[23px] flex h-[42px] w-full items-center justify-center gap-7 border-0 px-2.5 transition-opacity duration-100 hover:opacity-92 active:opacity-65 select-none"
-            style={{ backgroundColor: isPinned ? colors.paper : colors.accent }}
+          {/* The exhibitor's own Scan & Pin page on A@W's site (one link per exhibitor in the export).
+              Built like "Find at": accent block, white bar; the box-with-arrow glyph says it leaves the app. */}
+          <a
+            href={item.pinUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => tap()}
+            aria-label={t.scanPinAria(item.exhibitor)}
+            className="mt-[23px] flex min-h-[60px] w-full items-stretch gap-3 bg-accent py-2.5 pr-3.5 pl-3 no-underline transition-opacity duration-100 hover:opacity-92 active:opacity-70 select-none"
           >
-            <AppText variant="bodyLg" color={isPinned ? colors.ink : colors.text} style={{ fontWeight: 700 }}>
-              {isPinned ? t.pinnedViaScanPin : t.pinInnovation}
-            </AppText>
-            <PinGlyph color={isPinned ? colors.ink : colors.text} />
-          </button>
+            <span aria-hidden="true" className="w-0.5 shrink-0 bg-paper" />
+            <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px]">
+              <AppText variant="bodyLg" style={{ fontWeight: 700 }}>
+                {t.scanPin}
+              </AppText>
+              <AppText variant="label" color={colors.text} style={{ opacity: 0.78 }}>
+                {t.scanPinNote}
+              </AppText>
+            </span>
+            <span className="flex items-center">
+              <PinGlyph size={28} />
+            </span>
+          </a>
 
           {more.length > 0 ? (
             <>
