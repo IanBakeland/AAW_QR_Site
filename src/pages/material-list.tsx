@@ -7,6 +7,7 @@ import { AppText, BrandHeader, Chip } from '@/components/ui';
 import { type FieldFilter, WallField } from '@/components/wall-field';
 import { categories, categoryOfSub, innovations, localizedCategory, localizedSub, subcategoriesOf, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
+import { wallConnected } from '@/state/wall-link';
 import { colors, space } from '@/theme';
 
 // The «« / A@W bar: at rest its row sits BAR_TOP from the top (clear of a notch); stuck, BAR px stay
@@ -32,7 +33,7 @@ export function MaterialListPage() {
   const initialSub = searchParams.get('sub') ?? undefined;
   const initialCat = initialSub ? categoryOfSub(initialSub)?.key : undefined;
 
-  const { lang, setResults, wall } = useAppState();
+  const { lang, setResults } = useAppState();
   const t = UI_COPY[lang];
   const [cat, setCat] = useState<string | undefined>(initialCat);
   const [sub, setSub] = useState<string | undefined>(initialSub);
@@ -53,20 +54,17 @@ export function MaterialListPage() {
     setResults(data.map((i) => i.id));
   }, [data, setResults]);
 
-  // The visitor's zone on the touch wall follows the subcategory filter. A product group alone
-  // has no zone on the wall (zones show one subcategory), so picking one leaves the wall.
+  // Filters only filter: the touch wall shows materials, not categories (an opened innovation).
   const pickCat = (key?: string) => {
     tap();
     setCat(key);
     setSub(undefined);
-    wall.showSubcategory(undefined);
   };
 
   const pickSub = (name: string) => {
     tap();
     const next = sub === name ? undefined : name;
     setSub(next);
-    wall.showSubcategory(next);
   };
 
   const pickCatRef = useRef(pickCat);
@@ -138,6 +136,12 @@ export function MaterialListPage() {
               <AppText as="h1" variant="hero" className="relative mt-[76px] px-3">
                 {t.innovationsHeading}
               </AppText>
+              {/* one hint, once, where the picking starts (not on every card) */}
+              {wallConnected && (
+                <AppText as="p" variant="small" color={colors.muted} className="relative mt-1 px-3 pb-1">
+                  {t.wallHint}
+                </AppText>
+              )}
             </div>
           </header>
 

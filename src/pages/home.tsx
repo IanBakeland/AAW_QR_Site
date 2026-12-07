@@ -3,10 +3,11 @@ import { type MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { HomeField, type HomePulse } from '@/components/home-field';
-import { HomeWelcome } from '@/components/home-welcome';
+import { HomeWelcome, shouldWelcome } from '@/components/home-welcome';
 import { askTiltPermission, holdTilt, startTilt, tilt, updateTilt } from '@/components/tilt';
 import { countBy, innovations, UI_COPY } from '@/data';
-import { tap, useAppState } from '@/state/app-state';
+import { WallIndicator } from '@/components/wall-status';
+import { tap } from '@/state/app-state';
 import { wallConnected } from '@/state/wall-link';
 import { colors, type } from '@/theme';
 
@@ -67,7 +68,7 @@ const LINE: [number, number, number][] = [
 
 const subCounts = countBy((i) => i.subcategory.en);
 const idsOfSub = (sub: string) => innovations.filter((i) => i.subcategory.en === sub).map((i) => i.id);
-// the filter event gathers at the tag and is sent up out of the screen (to the wall) before the overview opens
+// the filter event gathers at the tag and rises out of the screen before the overview opens
 const PULSE_TO_NAVIGATE_MS = 1100;
 
 /** Line vertices in px for a stage scale; `lean(k)` = the current offset of tag k. */
@@ -82,27 +83,33 @@ function linePoints(sx: number, sy: number, k: number, lean: (tag: number) => [n
 
 const noLean = (): [number, number] => [0, 0];
 
-// The welcome step shows once per page load, only when the site was opened from the wall's QR code.
-let welcomed = false;
-
 export function HomePage() {
   const navigate = useNavigate();
-  const { wall } = useAppState();
   const [pulse, setPulse] = useState<HomePulse>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
   const lineRef = useRef<SVGPolylineElement | null>(null);
   const tagRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [stage, setStage] = useState({ width: 0, height: 0 });
-  const [welcome, setWelcome] = useState(() => wallConnected && !welcomed);
+  const [welcome, setWelcome] = useState(() => wallConnected && shouldWelcome());
 
   // The tap that closes the welcome is also the one Safari needs to ask for the motion sensor.
   const start = () => {
     tap();
     askTiltPermission();
-    welcomed = true;
     setWelcome(false);
   };
+
+  // Testing on a laptop: B shows the welcome again (phones have no keyboard, visitors never see it).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'b' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]')) return;
+      setWelcome(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Measure the page itself (not window.innerHeight) so tags, line and particles share one frame.
   useEffect(() => {
@@ -169,7 +176,6 @@ export function HomePage() {
 
   const openSub = (e: MouseEvent<HTMLAnchorElement>, sub: string) => {
     tap();
-    wall.showSubcategory(sub);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // new tab / window and reduced motion: plain link behaviour
     if (reduced || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -202,11 +208,14 @@ export function HomePage() {
           >
             A@W
           </h1>
+          <div className={`absolute ${reveal}`} inert={welcome} style={{ right: 16, top: 52 * sy + (46 * k - 44) / 2, color: colors.text }}>
+            <WallIndicator />
+          </div>
           <p
             className={`absolute left-1/2 m-0 -translate-x-1/2 text-center ${reveal}`}
             style={{ ...type.homeIntro, color: colors.text, top: 115 * sy, width: 283 * k, fontSize: fs(16), lineHeight: fs(18) }}
           >
-            {COPY.homeIntro}
+            {wallConnected ? COPY.homeIntroWall : COPY.homeIntro}
           </p>
 
           <svg aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full ${reveal}`} fill="none">
@@ -263,7 +272,7 @@ export function HomePage() {
             </Link>
           </div>
 
-          <AnimatePresence>{welcome && <HomeWelcome k={k} top={300 * sy} onStart={start} />}</AnimatePresence>
+          <AnimatePresence>{welcome && <HomeWelcome k={k} top={150 * sy} onStart={start} />}</AnimatePresence>
         </>
       )}
     </main>

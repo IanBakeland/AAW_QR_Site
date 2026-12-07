@@ -1,6 +1,7 @@
 import { type ButtonHTMLAttributes, type ElementType, type HTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
+import { WallIndicator } from '@/components/wall-status';
 import { LANGS, type Lang, UI_COPY } from '@/data';
 import { colors, flagColors, touch, type, type TypeVariant } from '@/theme';
 
@@ -375,6 +376,11 @@ export function BrandHeader({
           A@W
         </AppText>
       </Link>
+      {/* the touch wall link, right of A@W (only when opened from the wall's QR code) */}
+      <WallIndicator
+        className="absolute top-1/2 right-[16px] -translate-y-1/2"
+        style={{ filter: `drop-shadow(0 1px 6px ${shadow})` }}
+      />
     </div>
   );
 }

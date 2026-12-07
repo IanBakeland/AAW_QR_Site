@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
 
+import { byId } from '@/data';
 import wallIds from '@/data/wall-ids.json';
 
 /**
  * Link to the A@W touch wall (TouchWall). The wall's QR code opens this site with `?room=<code>`;
- * from then on, what the visitor picks forms in their own zone on the wall:
- * - a subcategory (Home tag, filter chip) → that subcategory's innovations gather in the zone
- * - an innovation (detail page)           → that product forms sharply in the zone
+ * from then on, every innovation the visitor opens (detail page) forms in their own zone on the wall.
+ * Only materials: categories and filters stay on the phone (they used to steer the wall too, which
+ * visitors did not read as "my material").
  *
  * The phones and the wall never talk directly: both use the phone server of the wall project,
  * a Cloudflare Worker (TouchWall `worker/index.js` + `server/hub.js`, one Durable Object per room).
- *   GET api/select?room=&sid=&g=    subcategory g (wall group id), -1 = leave the wall
  *   GET api/product?room=&sid=&p=   innovation p (wall photo id)
  *   GET api/ping?room=&sid=         keep the zone; the server drops a phone quiet for 90 s
- * Every answer is { slot, group, product }: slot 0..5 = zone 01..06, null = all six zones are busy
- * and this phone is next in line. Ids come from wall-ids.json (scripts/import-wall-ids.py).
+ * Every answer is { slot, group, product, walls }: slot 0..5 = the place on the wall (WALL_PLACES), null =
+ * all six are busy and this phone is next in line; walls = walls listening to the room (newer Workers only).
+ * Ids come from wall-ids.json (scripts/import-wall-ids.py).
  *
  * Opened without a room (typed URL, shared link), the site works as before and sends nothing.
  */
@@ -25,14 +26,41 @@ const ROOM_PATTERN = /^[A-Za-z0-9_-]{8,64}$/; // the Worker's own check: anythin
 const PING_MS = 30_000; // TouchWall config.zones.pingInterval: two missed pings still fit in the 90 s timeout
 const WAIT_RETRY_MS = 3_000; // while every zone is busy, ask again this often
 
-const groups: Record<string, number | undefined> = wallIds.groups;
 const photos: Record<string, number | undefined> = wallIds.photos;
 
-export type WallReply = { slot: number | null; group: number | null; product: number };
-export type WallMessage = { kind: 'zone'; zone: string } | { kind: 'waiting' } | { kind: 'offline' };
+/** `walls` = walls listening to this room when the answer left (TouchWall hub.js); missing from older Workers. */
+export type WallReply = { slot: number | null; group: number | null; product: number; walls?: number };
+
+/**
+ * Where each of the wall's six places sits, as fractions of the wall image (x left → right,
+ * y bottom → top). From TouchWall's ZONE_SLOTS (metres) on its 6 × 2.5 m wall; the names are
+ * TouchWall's ZONE_PLACES, translated in i18n `wallPlaces`. Visitors never see slot numbers.
+ */
+export const WALL_PLACES: [number, number][] = [
+  [-1.8, 0.3], [1.7, -0.25], [-0.1, 0.35], [2.6, 0.3], [-2.6, -0.35], [0.7, -0.4],
+].map(([x, y]) => [(x + 3) / 6, (y + 1.25) / 2.5]);
+
+/** What the visitor picked: the name as the wall shows it (English source) and its innovations. */
+export type WallPick = { label: string; ids: string[] };
+
+/**
+ * What the visitor's phone knows about the wall, from real answers only:
+ * - ready    linked by the QR code, nothing of this phone on the wall (yet, or after All)
+ * - sending  a pick is on its way
+ * - placed   the server gave this phone place `place` (0..5, WALL_PLACES) on the wall
+ * - waiting  all six places are taken, this phone is next in line
+ * - offline  the server did not answer
+ * `walls`: how many walls listen right now; undefined = the server does not say (older Worker),
+ * so the site may say "sent", never "on the wall".
+ */
+export type WallStatus = {
+  phase: 'ready' | 'sending' | 'placed' | 'waiting' | 'offline';
+  place?: number;
+  walls?: number;
+  pick?: WallPick;
+};
+
 export type WallLink = {
-  /** Show a subcategory (English source name) in this phone's zone; undefined leaves the wall. */
-  showSubcategory: (sub?: string) => void;
   /** Form one innovation (Excel id) in this phone's zone. */
   showInnovation: (id: string) => void;
 };
@@ -82,49 +110,55 @@ const sid = room ? readSid() : '';
 /** True when this tab was opened from the wall's QR code (now or earlier in this tab). */
 export const wallConnected = room !== '';
 
-async function request(route: 'select' | 'product' | 'ping', params: Record<string, string> = {}) {
+async function request(route: 'product' | 'ping', params: Record<string, string> = {}) {
   const res = await fetch(`${API}api/${route}?${new URLSearchParams({ room, sid, ...params })}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`wall ${route}: HTTP ${res.status}`);
   return (await res.json()) as WallReply;
 }
 
-const zoneLabel = (slot: number) => String(slot + 1).padStart(2, '0'); // as on the wall's zone tags
-
 /**
  * The visitor's link to the wall: plain closures, so no React state changes (and no re-renders)
- * when the server answers. `start()` begins the keep-alive pings and returns a stop function;
- * `onMessage` hears about changes worth telling the visitor: a (new) zone, waiting in line,
- * or the wall being unreachable after a tap.
+ * when nothing changed. `start()` begins the keep-alive pings and returns a stop function;
+ * the listener hears every status change, with `tap` = true when it answers something the visitor
+ * just did (worth a visible confirmation), false for pings and quiet changes.
  */
 function createWallLink() {
-  let onMessage: (message: WallMessage) => void = () => {};
+  let listener: (status: WallStatus, tap: boolean) => void = () => {};
+  let status: WallStatus = { phase: 'ready' };
   let last: WallReply = { slot: null, group: null, product: -1 };
   let latest = 0; // number of the newest tap: older answers are ignored
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
 
+  function set(next: WallStatus, tap: boolean) {
+    const same = next.phase === status.phase && next.place === status.place && next.walls === status.walls;
+    status = next;
+    if (tap || !same) listener(next, tap);
+  }
+
   // `tap` = the visitor did something: always confirm it. Pings only report changes.
-  async function send(route: 'select' | 'product' | 'ping', params: Record<string, string>, tap: boolean) {
+  async function send(route: 'product' | 'ping', params: Record<string, string>, tap: boolean, pick = status.pick) {
     if (!room) return;
     const id = tap ? ++latest : latest;
+    if (tap) set({ ...status, phase: 'sending', pick }, true);
     let reply: WallReply;
     try {
       reply = await request(route, params);
     } catch {
-      if (tap && id === latest) onMessage({ kind: 'offline' });
+      if (id === latest) set({ phase: 'offline' }, tap);
       return;
     }
     if (id !== latest) return; // a newer tap overtook this answer
 
-    const before = last;
     last = reply;
     clearTimeout(waitTimer);
-    if (reply.group === null) return; // left the wall, or the zone expired
-
-    if (reply.slot === null) {
+    const walls = typeof reply.walls === 'number' ? reply.walls : undefined;
+    if (reply.group === null) set({ phase: 'ready', walls }, tap); // the place expired
+    else if (reply.slot === null) {
       waitTimer = setTimeout(ping, WAIT_RETRY_MS);
-      if (tap || before.slot !== null) onMessage({ kind: 'waiting' });
-    } else if (tap || reply.slot !== before.slot) {
-      onMessage({ kind: 'zone', zone: zoneLabel(reply.slot) });
+      set({ phase: 'waiting', walls, pick }, tap);
+    } else {
+      const arrived = status.phase === 'waiting'; // the place the visitor waited for: tell them
+      set({ phase: 'placed', place: reply.slot, walls, pick }, tap || arrived);
     }
   }
 
@@ -133,22 +167,14 @@ function createWallLink() {
   }
 
   return {
-    showSubcategory(sub?: string) {
-      if (sub === undefined) {
-        if (last.group !== null) void send('select', { g: '-1' }, true);
-        return;
-      }
-      const g = groups[sub];
-      if (g !== undefined) void send('select', { g: String(g) }, true);
-    },
-
     showInnovation(id: string) {
       const p = photos[id];
-      if (p !== undefined) void send('product', { p: String(p) }, true);
+      const label = byId(id)?.title.en ?? '';
+      if (p !== undefined) void send('product', { p: String(p) }, true, { label, ids: [id] });
     },
 
-    start(listener: (message: WallMessage) => void) {
-      onMessage = listener;
+    start(onStatus: (status: WallStatus, tap: boolean) => void) {
+      listener = onStatus;
       if (!room) return () => {};
       ping(); // after a reload in this tab: pick up the zone again
       const keepAlive = setInterval(() => {
@@ -160,7 +186,7 @@ function createWallLink() {
       };
       document.addEventListener('visibilitychange', onVisible);
       return () => {
-        onMessage = () => {};
+        listener = () => {};
         clearInterval(keepAlive);
         clearTimeout(waitTimer);
         document.removeEventListener('visibilitychange', onVisible);
@@ -169,9 +195,9 @@ function createWallLink() {
   };
 }
 
-/** One wall link for the app; `onMessage` should be stable (useCallback). */
-export function useWallLink(onMessage: (message: WallMessage) => void): WallLink {
+/** One wall link for the app; `onStatus` should be stable (useCallback). */
+export function useWallLink(onStatus: (status: WallStatus, tap: boolean) => void): WallLink {
   const [link] = useState(createWallLink);
-  useEffect(() => link.start(onMessage), [link, onMessage]);
+  useEffect(() => link.start(onStatus), [link, onStatus]);
   return link;
 }

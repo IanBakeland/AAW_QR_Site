@@ -5,7 +5,10 @@ import type { NavigateFunction } from 'react-router';
 import { detectDeviceLang, type Lang, UI_COPY } from '@/data';
 import { colors, type } from '@/theme';
 
-import { useWallLink, type WallLink, type WallMessage } from './wall-link';
+import { firstPick } from '@/components/home-welcome';
+import { WallCtx, WallInfo, WallNotice } from '@/components/wall-status';
+
+import { useWallLink, type WallLink, type WallStatus, wallConnected } from './wall-link';
 
 /** Prototype state only: nothing is persisted, everything resets on reload (the wall link keeps its ids per tab). */
 type AppState = {
@@ -88,25 +91,49 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [toast],
   );
 
+  // The touch wall: a status that only changes on real answers (header indicator), and a notice
+  // after each pick that stays while it is sending and a moment after the answer.
+  const [wallStatus, setWallStatus] = useState<WallStatus | null>(wallConnected ? { phase: 'ready' } : null);
+  const [notice, setNotice] = useState<{ id: number; status: WallStatus } | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+
   const wall = useWallLink(
-    useCallback(
-      (m: WallMessage) => {
-        const t = UI_COPY[langRef.current];
-        toast(m.kind === 'zone' ? t.wallZone(m.zone) : m.kind === 'waiting' ? t.wallWaiting : t.wallOffline);
-      },
-      [toast],
-    ),
+    useCallback((status: WallStatus, fromTap: boolean) => {
+      setWallStatus(status);
+      if (!fromTap) return;
+      clearTimeout(noticeTimer.current);
+      // the first material that reaches a place: show what just happened, once, instead of the notice
+      if (status.phase === 'placed' && firstPick()) {
+        setNotice(null);
+        setInfoOpen(true);
+        return;
+      }
+      setNotice((prev) => ({ id: prev?.id ?? Date.now(), status }));
+      // a request the browser never finishes still lets the notice go after a while
+      noticeTimer.current = setTimeout(() => setNotice(null), status.phase === 'sending' ? 10_000 : 2600);
+    }, []),
   );
+  const openInfo = useCallback(() => {
+    tap();
+    setInfoOpen(true);
+  }, []);
+  const closeInfo = useCallback(() => setInfoOpen(false), []);
 
   return (
     <Ctx.Provider value={{ lang, setLang, pinned, togglePin, results, setResults, toast, wall }}>
-      {children}
+      <WallCtx.Provider value={{ status: wallStatus, lang, openInfo }}>
+        {children}
+        <WallInfo open={infoOpen} onClose={closeInfo} />
+      </WallCtx.Provider>
       <div
         aria-live="polite"
         role="status"
-        className="pointer-events-none absolute inset-x-0 z-50 flex justify-center px-5"
-        style={{ bottom: 'calc(var(--safe-bottom) + 24px)' }}
+        className="pointer-events-none absolute inset-x-0 z-50 flex flex-col items-center gap-2 px-5"
+        style={{ bottom: 'calc(var(--safe-bottom) + 20px)' }}
       >
+        <WallNotice notice={notice} lang={lang} />
         <AnimatePresence mode="wait">
           {toastItem ? (
             <motion.div
