@@ -1,6 +1,6 @@
 import { useGesture } from '@use-gesture/react';
 import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Drawer } from 'vaul';
 
@@ -17,12 +17,13 @@ const MAX_ZOOM = 2.6;
 const COLLAPSED_SNAP = '116px';
 const EXPANDED_SNAP = '304px';
 const FULL_SHARE = 0.84; // third snap: the sheet over most of the page, for the stand's innovations
-// The open sheet (EXPANDED_SNAP) covers more of the map than the reserved COLLAPSED_SNAP: the map lifts by
-// half the difference, so in the plan's own frame that half is lost at the top and at the bottom.
-const MAP_LIFT = (parseFloat(EXPANDED_SNAP) - parseFloat(COLLAPSED_SNAP)) / 2;
-// Frame the route where nothing covers it: inside the lift, and left of the 3D | 2D switch
-// (16 px margin + 100 px switch + 8 px gap), so the stand's tag never slides under it.
-const MAP_INSET = { top: MAP_LIFT, bottom: MAP_LIFT, right: 124 };
+// The open sheet (EXPANDED_SNAP) covers more of the map than the reserved COLLAPSED_SNAP. The page opens with
+// the sheet closed and the route framed on the whole stage; opening the steps shrinks the map into what is
+// still visible above the sheet (scale + lift, a GPU transform), so the whole route stays in view.
+const SHEET_EXTRA = parseFloat(EXPANDED_SNAP) - parseFloat(COLLAPSED_SNAP);
+// Frame the route left of the 3D | 2D switch (16 px margin + 100 px switch + 8 px gap), so the stand's tag
+// never slides under it.
+const MAP_INSET = { right: 124 };
 // pan glide after a flick: release speed (px/ms) × GLIDE_DISTANCE ms of travel, at most GLIDE_MAX px (a hard
 // flick should nudge the plan on, not throw the route off screen), eased out over GLIDE_TIME s
 const GLIDE_MIN_SPEED = 0.15;
@@ -58,7 +59,8 @@ export function StandFinderPage() {
     const fade = animate(mapLayerRef.current, { opacity: [0, 1] }, { duration: motionTokens.ui, ease: 'easeOut' });
     return () => fade.stop();
   }, [mode, reduced]);
-  const [snap, setSnap] = useState<number | string | null>(EXPANDED_SNAP);
+  // closed at first: the map is the page; the steps are one pull (or tap) away
+  const [snap, setSnap] = useState<number | string | null>(COLLAPSED_SNAP);
 
   const pageRef = useRef<HTMLElement | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
@@ -207,8 +209,9 @@ export function StandFinderPage() {
       ref={pageRef}
       className="edge-stage relative flex h-full w-full flex-col overflow-hidden bg-bg"
     >
-      {/* Same header and type hierarchy as the overview: «« / A@W, exhibitor, big heading */}
-      <header className="relative shrink-0 pb-3" style={{ paddingTop: 'max(52px, calc(var(--safe-top) + 12px))' }}>
+      {/* The overview's bar as it looks stuck (small marks, 10 px from the top) and a compact destination, so the
+          map gets most of the screen */}
+      <header className="relative shrink-0 pb-2.5" style={{ paddingTop: 10, '--brand-shrink': 1 } as CSSProperties}>
         <BrandHeader
           onBack={() => {
             tap();
@@ -218,18 +221,21 @@ export function StandFinderPage() {
           homeLabel={t.toHome}
         />
         {/* The destination in the button's own words ("Route to"), so the tap's result is obvious */}
-        <div className="mt-6 px-3">
-          <AppText as="h1" variant="hero">
-            <AppText as="span" variant="label" className="mb-1 block" style={{ opacity: 0.78 }}>
-              {t.routeTo}
-            </AppText>
-            {t.standTag(stand)}
+        <div className="mt-1 px-3">
+          <AppText as="div" variant="label" aria-hidden="true" style={{ opacity: 0.78 }}>
+            {t.routeTo}
           </AppText>
-          {exhibitor ? (
-            <AppText as="div" variant="exhibitor" lines={1} className="mt-1">
-              {exhibitor}
+          <div className="mt-0.5 flex min-w-0 items-baseline gap-3">
+            <AppText as="h1" variant="display" className="shrink-0">
+              <span className="sr-only">{t.routeTo} </span>
+              {t.standTag(stand)}
             </AppText>
-          ) : null}
+            {exhibitor ? (
+              <AppText as="div" variant="exhibitor" lines={1} className="min-w-0">
+                {exhibitor}
+              </AppText>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -240,11 +246,14 @@ export function StandFinderPage() {
         style={{ touchAction: 'none', marginBottom: COLLAPSED_SNAP }}
       >
         {mapSize.width > 0 && mapSize.height > 0 ? (
-          // The open sheet (EXPANDED_SNAP) covers more than the reserved COLLAPSED_SNAP: lift the map by half
-          // the difference, so the route and the blue stand sit in the middle of what is still visible.
+          // Steps open: scale the stage into the part above the sheet (origin centre, then up by half the cover)
           <motion.div
             className="pointer-events-none absolute inset-0"
-            animate={{ y: snap === EXPANDED_SNAP ? -MAP_LIFT : 0 }}
+            animate={
+              snap === EXPANDED_SNAP
+                ? { y: -SHEET_EXTRA / 2, scale: Math.max(0.4, (mapSize.height - SHEET_EXTRA) / mapSize.height) }
+                : { y: 0, scale: 1 }
+            }
             transition={motionTokens.settle}
           >
           {/* Center the 3× overscan IsoMap canvas (shifted by -width, -height) so GPU pan/zoom never exposes blank edges */}
@@ -369,17 +378,31 @@ export function StandFinderPage() {
                   </button>
                 </Drawer.Handle>
 
-                <Drawer.Title asChild>
-                  <AppText as="h2" variant="title">
-                    {t.routeToStand(stand)}
-                  </AppText>
-                </Drawer.Title>
-
-                <Drawer.Description asChild>
-                  <AppText as="p" variant="body" color={colors.textSoft} className="mt-0.5">
-                    {t.fromInstallation}
-                  </AppText>
-                </Drawer.Description>
+                {/* Closed, this row is all there is: it names the route description and how many steps it
+                    has. A tap on it opens or closes the steps (like a pull on the sheet). */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    // open or close: no third stop here (the handle still cycles through all)
+                    tap();
+                    setSnap(isExpanded ? COLLAPSED_SNAP : EXPANDED_SNAP);
+                  }}
+                  aria-expanded={isExpanded}
+                  className="block w-full border-0 bg-transparent p-0 text-left text-inherit"
+                >
+                  <span className="block">
+                    <Drawer.Title asChild>
+                      <AppText as="h2" variant="title">
+                        {t.routeSteps}
+                      </AppText>
+                    </Drawer.Title>
+                    <Drawer.Description asChild>
+                      <AppText as="p" variant="body" color={colors.textSoft} className="mt-0.5">
+                        {t.stepsFromWall(steps.length)}
+                      </AppText>
+                    </Drawer.Description>
+                  </span>
+                </button>
 
                 <div
                   className={`no-scrollbar flex flex-col transition-opacity duration-150 ${
