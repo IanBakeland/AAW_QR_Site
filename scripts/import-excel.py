@@ -62,6 +62,18 @@ def clean(value) -> str:
     return " ".join(str(value).split()) if value is not None else ""
 
 
+def clean_text(value) -> str:
+    """Like clean(), but keeps the exhibitor's line breaks (paragraphs, bullet lists): each line is
+    single-spaced, empty lines collapse to one blank line. The detail page lays the text out from them."""
+    if value is None:
+        return ""
+    out = []
+    for line in (" ".join(raw.split()) for raw in str(value).splitlines()):
+        if line or (out and out[-1]):
+            out.append(line)
+    return "\n".join(out).strip()
+
+
 def main() -> None:
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data/source/innovations.xlsx"
     if not src.is_file():
@@ -90,13 +102,14 @@ def main() -> None:
 
         out, seen, dupes = [], set(), 0
         for r in rows:
-            c = {h: clean(v) for h, v in zip(header, r)}
+            c = {h: clean_text(v) if h.startswith("Omschrijving") else clean(v) for h, v in zip(header, r)}
             if not c.get("TitelEN"):
                 continue
             pin = c["Scan & Pin QR"]
             if pin and not pin.startswith("http"):
                 pin = "https://" + pin
-            key = (c["Exposant"], c["TitelEN"], c["OmschrijvingEN"])
+            # whitespace-blind, so rows that differ only in line breaks still count as duplicates
+            key = (c["Exposant"], c["TitelEN"], clean(c["OmschrijvingEN"]))
             if key in seen:  # the export contains a few exact duplicate rows
                 dupes += 1
                 continue
