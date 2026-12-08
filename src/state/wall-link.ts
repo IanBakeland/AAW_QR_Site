@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { byId } from '@/data';
 import wallIds from '@/data/wall-ids.json';
 
-import { recall, remember, room } from './qr-link';
+import { here, recall, remember, room } from './qr-link';
 
 /**
  * Link to the A@W touch wall (TouchWall). The wall's QR code opens this site with `?room=<code>`;
@@ -40,12 +40,14 @@ export type WallReply = { slot: number | null; group: number | null; product: nu
 
 /**
  * Where each of the wall's six places sits, as fractions of the wall image (x left → right,
- * y bottom → top). From TouchWall's ZONE_SLOTS (metres) on its 6 × 2.5 m wall; the names are
- * TouchWall's ZONE_PLACES, translated in i18n `wallPlaces`. Visitors never see slot numbers.
+ * y bottom → top). From TouchWall's ZONE_SLOTS (metres) on its 6 × 2.5 m wall, or at the LED portal
+ * (qr-link.ts `here`) from its config `portal.slots`: three per LED wall. The names are TouchWall's
+ * ZONE_PLACES, translated in i18n `wallPlaces` (PORTAL_COPY at the portal). Visitors never see slot numbers.
  */
-export const WALL_PLACES: [number, number][] = [
-  [-1.8, 0.3], [1.7, -0.25], [-0.1, 0.35], [2.6, 0.3], [-2.6, -0.35], [0.7, -0.4],
-].map(([x, y]) => [(x + 3) / 6, (y + 1.25) / 2.5]);
+export const WALL_PLACES: [number, number][] = (here === 'portal'
+  ? [[-1.5, 0.4], [1.5, 0.4], [-0.55, -0.4], [2.45, -0.4], [-2.45, -0.4], [0.55, -0.4]]
+  : [[-1.8, 0.3], [1.7, -0.25], [-0.1, 0.35], [2.6, 0.3], [-2.6, -0.35], [0.7, -0.4]]
+).map(([x, y]) => [(x + 3) / 6, (y + 1.25) / 2.5]);
 
 /** What the visitor picked: the name as the wall shows it (English source) and its innovations. */
 export type WallPick = { label: string; ids: string[] };
