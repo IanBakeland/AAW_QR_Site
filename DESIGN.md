@@ -100,7 +100,7 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 | `hero` | 40 px / 46 px | 700 | — | Overview heading (`Innovations`) |
 | `exhibitor` | 16 px / 18 px | 300 | `UPPERCASE`, `+0.64px` | Exhibitor name on cards and detail |
 | `cardHeading` | 16 px / 18 px | 700 | `UPPERCASE` | Innovation card title |
-| `bodyLg` | 16 px / 23 px | 300 | — | Detail description, pin button label (bold) |
+| `bodyLg` | 16 px / 23 px | 300 | — | Detail description (lead and a list's intro line at 500, list items with a 5 px accent square, 12 px between blocks), pin button label (bold) |
 | `tag` | 12 px / 14 px | 700 | — | Detail tags, subcategory chips |
 | `tagLg` | 14 px / 16 px | 700 | — | Card tags, product-group chips |
 

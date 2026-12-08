@@ -15,6 +15,103 @@ import { colors } from '@/theme';
 const px = (n: number) => `${((n / 440) * 100).toFixed(3)}cqw`;
 
 /**
+ * Descriptions, laid out to read on a phone without changing a word:
+ * - The exhibitor's own structure first. The English text keeps the export's line breaks
+ *   (scripts/import-excel.py): every line is a paragraph, lines starting with - • ✔ + * form a list.
+ * - A paragraph longer than PARA_MAX (the NL / FR translations are one block) is cut at sentence ends into
+ *   paragraphs of about PARA_TARGET. Intl.Segmenter finds the sentences; it tells "i.e." and "30 mm." apart.
+ * - A short first sentence ("Reduced to the maximum.") is the lead.
+ * Without Intl.Segmenter (Safari before 14.1) long paragraphs stay whole.
+ */
+const PARA_TARGET = 260; // characters per cut paragraph: about five lines in the detail panel
+const PARA_MAX = 480; // a paragraph up to this length stays whole (about nine lines)
+const PARA_MIN = 90; // a shorter last piece joins the one before it
+const LEAD_MAX = 160; // a first sentence up to this length is the lead, in a text longer than LEAD_TEXT
+const LEAD_TEXT = 300;
+const BULLET = /^[-–•✔+*]\s+/;
+
+type Block = { kind: 'lead' | 'p'; text: string } | { kind: 'list'; items: string[] };
+
+function sentencesOf(text: string, lang: Lang) {
+  if (typeof Intl.Segmenter !== 'function') return [text];
+  return [...new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(text)].map((s) => s.segment.trim()).filter(Boolean);
+}
+
+/** Sentences into paragraphs of about PARA_TARGET characters. */
+function group(sentences: string[]) {
+  const out: string[] = [];
+  let current = '';
+  for (const s of sentences) {
+    current = current ? `${current} ${s}` : s;
+    if (current.length >= PARA_TARGET) {
+      out.push(current);
+      current = '';
+    }
+  }
+  if (current && out.length && current.length < PARA_MIN) out[out.length - 1] += ` ${current}`;
+  else if (current) out.push(current);
+  return out;
+}
+
+function layoutDescription(text: string, lang: Lang): Block[] {
+  const blocks: Block[] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    const bullet = line.match(BULLET);
+    const last = blocks.at(-1);
+    if (!line) continue;
+    if (!bullet) blocks.push({ kind: 'p', text: line });
+    else if (last?.kind === 'list') last.items.push(line.slice(bullet[0].length));
+    else blocks.push({ kind: 'list', items: [line.slice(bullet[0].length)] });
+  }
+
+  const first = blocks[0];
+  if (first?.kind === 'p' && text.length > LEAD_TEXT) {
+    const [lead, ...rest] = sentencesOf(first.text, lang);
+    if (lead.length <= LEAD_MAX && (rest.length || blocks.length > 1)) {
+      blocks.splice(0, 1, { kind: 'lead', text: lead }, ...(rest.length ? [{ kind: 'p' as const, text: rest.join(' ') }] : []));
+    }
+  }
+
+  return blocks.flatMap((b) =>
+    b.kind === 'p' && b.text.length > PARA_MAX ? group(sentencesOf(b.text, lang)).map((t) => ({ kind: 'p' as const, text: t })) : [b],
+  );
+}
+
+function Description({ text, lang }: { text: string; lang: Lang }) {
+  const blocks = layoutDescription(text, lang);
+  return (
+    <div className="mt-[22px] flex flex-col gap-3">
+      {blocks.map((b, i) => {
+        if (b.kind === 'list') {
+          return (
+            // role: Safari drops list semantics with list-style none
+            <ul key={i} role="list" className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {b.items.map((item, j) => (
+                <li key={j} className="flex gap-2.5">
+                  <span aria-hidden="true" className="mt-[9px] size-[5px] shrink-0 bg-accent" />
+                  <AppText variant="bodyLg" style={{ textWrap: 'pretty' }}>
+                    {item}
+                  </AppText>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        // the lead, and a short "Advantages at a glance:" right above a list, in medium weight
+        const next = blocks[i + 1];
+        const strong = b.kind === 'lead' || (next?.kind === 'list' && b.text.endsWith(':') && b.text.length <= 60);
+        return (
+          <AppText key={i} as="p" variant="bodyLg" style={{ textWrap: 'pretty', fontWeight: strong ? 500 : undefined }}>
+            {b.text}
+          </AppText>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
  * Photos light behind the header (mostly white): there the «« and A@W turn black. Judged from the
  * 8 x 8 colour grid of each innovation's photo (particle-palettes.json, also used by the particles;
  * the image host sends no CORS headers, so the site cannot read the photo's pixels itself): mean
@@ -159,9 +256,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
             <Tag label={item.subcategory[lang]} />
           </div>
 
-          <AppText as="p" variant="bodyLg" className="mt-[22px] whitespace-pre-line">
-            {item.description[lang]}
-          </AppText>
+          <Description text={item.description[lang]} lang={lang} />
 
           {/* The exhibitor's own Scan & Pin page on A@W's site (one link per exhibitor in the export).
               An accent block like Find on map; the box-with-arrow glyph says it leaves the app, and it opens in a new tab. */}
