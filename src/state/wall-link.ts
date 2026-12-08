@@ -3,8 +3,12 @@ import { useEffect, useState } from 'react';
 import { byId } from '@/data';
 import wallIds from '@/data/wall-ids.json';
 
+import { recall, remember, room } from './qr-link';
+
 /**
  * Link to the A@W touch wall (TouchWall). The wall's QR code opens this site with `?room=<code>`;
+ * the LED portal's code with its own room and `&at=portal` (qr-link.ts): the portal then plays the wall's
+ * part everywhere below, and only the portal shows this visitor's picks;
  * from then on, every innovation the visitor opens (detail page) forms in their own zone on the wall,
  * and stays there while that page is open: leaving it (back, the map, another page) clears the zone.
  * Only materials: categories and filters stay on the phone (they used to steer the wall too, which
@@ -25,7 +29,6 @@ import wallIds from '@/data/wall-ids.json';
 
 /** The Worker of the wall project (public address, also in TouchWall's .env). Override with VITE_PHONE_SERVER. */
 const API = import.meta.env.VITE_PHONE_SERVER || 'https://aw-materiaalmuur-phones.materiaalmuur-web.workers.dev/';
-const ROOM_PATTERN = /^[A-Za-z0-9_-]{8,64}$/; // the Worker's own check: anything else is never sent
 const PING_MS = 30_000; // TouchWall config.zones.pingInterval: two missed pings still fit in the 90 s timeout
 const WAIT_RETRY_MS = 3_000; // while every zone is busy, ask again this often
 const LEAVE_MS = 400; // leaving a detail page clears the zone after this, unless another innovation opens
@@ -71,35 +74,6 @@ export type WallLink = {
   leave: () => void;
 };
 
-// sessionStorage, not localStorage: one tab = one visitor, and a reload keeps the zone, but a
-// closed tab or a shared test phone starts clean (AGENTS.md "No client persistence").
-function remember(key: string, value: string) {
-  try {
-    sessionStorage.setItem(key, value);
-  } catch {
-    // private mode without storage: the link still works until the next reload
-  }
-}
-
-function recall(key: string) {
-  try {
-    return sessionStorage.getItem(key) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-/** The room comes once, in the QR code's URL; in-app navigation drops the query, so keep it for this tab. */
-function readRoom() {
-  const fromUrl = new URLSearchParams(window.location.search).get('room') ?? '';
-  if (ROOM_PATTERN.test(fromUrl)) {
-    remember('aw_room', fromUrl);
-    return fromUrl;
-  }
-  const kept = recall('aw_room');
-  return ROOM_PATTERN.test(kept) ? kept : '';
-}
-
 /** One anonymous id per tab, so the server can tell the phones apart. */
 function readSid() {
   let sid = recall('aw_sid');
@@ -110,7 +84,6 @@ function readSid() {
   return sid;
 }
 
-const room = readRoom();
 const sid = room ? readSid() : '';
 
 /** True when this tab was opened from the wall's QR code (now or earlier in this tab). */

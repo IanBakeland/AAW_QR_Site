@@ -13,6 +13,8 @@
  * When a real floor plan with exact booth coordinates becomes available, only this module needs
  * to be replaced; the SVG renderer in src/components/iso-map.tsx stays unchanged.
  */
+import { here } from '@/state/qr-link';
+
 export type Box = { x: number; y: number; w: number; d: number };
 
 export type AisleKind = 'north' | 'south' | 'central' | 'west' | 'east';
@@ -55,8 +57,12 @@ export const TOUCH_WALL: Wall = { a: [27.6, 7.6], b: [27.6, 9.4], h: 2.2 };
  * Heights are exaggerated like the touch wall's, so it reads at map scale.
  */
 export const PORTAL = { x0: 13.0, x1: 13.6, y: 8.5, r: 0.47, h: 1.5, side: 0.3, top: 0.35 };
-/** Visitors open the site with the QR code on the touch wall, so they stand in front of it. */
-export const YOU: Point2D = [26.6, 8.5];
+/**
+ * Where the visitor stands: in front of the installation whose QR code they scanned (qr-link.ts). At
+ * the touch wall on the bridge side of it; at the portal on its bridge side, just east of the corner
+ * where routes into Hall 4 turn (x 13.9). Without a QR code: the touch wall, as before.
+ */
+export const YOU: Point2D = here === 'portal' ? [14.6, 8.5] : [26.6, 8.5];
 
 /** Precomputed carpet stripe tick segments along the central transit bridge and entrance stem. */
 export const CARPET_TICKS: [Point2D, Point2D][] = (() => {
@@ -157,7 +163,11 @@ export function boothIndexFor(stand: number): number {
 export type StandRouteInfo = {
   targetIndex: number;
   hall: 4 | 5;
-  /** Seen from the touch wall (facing east): Hall 4 is behind you, Hall 5's north side on your left. */
+  /**
+   * The first turn, seen from where the visitor stands. At the touch wall (facing east): Hall 4 is behind
+   * you, Hall 5's north side on your left. At the portal (facing it, west): Hall 5 and the bridge are
+   * behind you, Hall 4's north side on your right.
+   */
   direction: 'left' | 'right' | 'back';
   aisleLabel: string;
   zone: string;
@@ -165,6 +175,14 @@ export type StandRouteInfo = {
   minutes: number;
   path: Point2D[];
 };
+
+/** The first turn of a route (StandRouteInfo.direction); path[2] is where it turns north or south. */
+function routeDirection(hall: 4 | 5, path: Point2D[]): 'left' | 'right' | 'back' {
+  const north = path[2][1] < 8.5;
+  if (here === 'portal') return hall === 5 ? 'back' : north ? 'right' : 'left';
+  // every Hall 5 route turns at the west promenade (path[2]); north of the wall is left
+  return hall === 4 ? 'back' : north ? 'left' : 'right';
+}
 
 // Cache computed routes by stand number so StandFinderPage and IsoMap reuse the same geometry.
 const routeCache = new Map<number, StandRouteInfo>();
@@ -189,7 +207,7 @@ export function standRouteInfo(stand: number): StandRouteInfo {
     if (b.aisle === 'central' && b.x > 13.5) {
       const front = cy < 8.5 ? b.y + b.d + 0.25 : b.y - 0.25;
       aisleLabel = 'central bridge aisle';
-      path = [YOU, [19.0, 8.5], [cx, 8.5], [cx, front]];
+      path = here === 'portal' ? [YOU, [cx, 8.5], [cx, front]] : [YOU, [19.0, 8.5], [cx, 8.5], [cx, front]];
     } else if (b.aisle === 'central') {
       aisleLabel = 'north aisle';
       path = [YOU, entry, [13.9, 4.5], [9.7, 4.5], [9.7, cy], [b.x - 0.25, cy]];
@@ -232,8 +250,7 @@ export function standRouteInfo(stand: number): StandRouteInfo {
   const info: StandRouteInfo = {
     targetIndex,
     hall: b.hall,
-    // every Hall 5 route turns at the west promenade (path[2]); north of the wall is left
-    direction: b.hall === 4 ? 'back' : path[2][1] < 8.5 ? 'left' : 'right',
+    direction: routeDirection(b.hall, path),
     aisleLabel,
     zone: b.zone,
     meters,

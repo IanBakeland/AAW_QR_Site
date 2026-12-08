@@ -26,6 +26,7 @@ import {
   type Wall,
   YOU,
 } from '@/data/venue';
+import { here } from '@/state/qr-link';
 import { colors, fontFamily, mapColors } from '@/theme';
 
 const S = 13; // px per plan unit
@@ -114,6 +115,9 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
   const tgt = BOOTHS[targetIndex];
   const [tx, ty] = p(tgt.x + tgt.w / 2, tgt.y + tgt.d / 2, iso ? TARGET_H : 0);
   const [yx, yy] = p(...YOU);
+  // the You are here tag: left of the dot at the touch wall (over the bridge), right of it at the portal
+  // (the portal itself is on its left, the bridge on its right)
+  const youSide = here === 'portal' ? 1 : -1;
 
   // Frame the active route (You are here → Stand) and both tags: the stand's above it, You are here left of the dot
   const standTagW = t.standTag(stand).length * 5.5 + 14;
@@ -122,7 +126,7 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
     ...path.map((q) => p(...q)),
     [tx - standTagW / 2, ty - 28],
     [tx + standTagW / 2, ty - 28],
-    [yx - 14 - youTagW, yy],
+    [yx + youSide * (14 + youTagW), yy],
     [yx, yy - 40],
     [yx, yy + 40],
   ];
@@ -436,9 +440,9 @@ export const IsoMap = memo(function IsoMap({ stand, mode, width, height, lang, r
       {iso
         ? hallLabel(TOUCH_WALL.a[0], TOUCH_WALL.a[1], t.touchWallMap, TOUCH_WALL.h + 0.4)
         : hallLabel(TOUCH_WALL.a[0] - 2.5, BRIDGE.y - 0.35, t.touchWallMap)}
-      {/* left of the dot, over the empty bridge: Hall 5's stands (and their labels) sit to its right,
-          and a little low, so the route leaving west along the bridge stays visible above it */}
-      {label(yx - 14 - (t.youAreHere.length * 5.5 + 14) / 2, yy + (iso ? 24 : 34), t.youAreHere)}
+      {/* beside the dot over the empty bridge (youSide): at the wall Hall 5's stands (and their labels) sit
+          to its right; a little low, so the route leaving along the bridge stays visible above it */}
+      {label(yx + youSide * (14 + youTagW / 2), yy + (iso ? 24 : 34), t.youAreHere)}
       {label(tx, ty - 4, t.standTag(stand), true)}
     </svg>
   );

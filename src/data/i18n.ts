@@ -1,3 +1,5 @@
+import { here } from '@/state/qr-link';
+
 export const LANGS = ['en', 'nl', 'fr'] as const;
 export type Lang = (typeof LANGS)[number];
 export type Localized = Record<Lang, string>;
@@ -198,8 +200,8 @@ const ZONE_LABELS: Record<string, Localized> = {
 export const localizeAisle = (aisle: string, lang: Lang) => AISLE_LABELS[aisle]?.[lang] ?? aisle;
 export const localizeZone = (zone: string, lang: Lang) => ZONE_LABELS[zone]?.[lang] ?? zone;
 
-/** Full UI string dictionary across EN, NL, and FR. */
-export const UI_COPY = {
+/** Full UI string dictionary across EN, NL, and FR, as at the touch wall (UI_COPY below). */
+const BASE_COPY = {
   en: {
     back: 'Back',
     backToOverview: 'Back to overview',
@@ -486,3 +488,92 @@ export const UI_COPY = {
     infoContinue: 'Continuer',
   },
 } as const;
+
+/** Overrides for a copy: any string may change (BASE_COPY is `as const`, so its strings are literal types). */
+type Overrides<T> = {
+  [K in keyof T]?: T[K] extends string ? string : T[K] extends readonly string[] ? readonly string[] : T[K];
+};
+
+/**
+ * The texts that change when the visitor scanned the LED portal's QR code (qr-link.ts `here`): the portal
+ * plays the touch wall's part. Places: the portal's two LED walls show the wall image's left and right half
+ * (TouchWall src/portal/model.js), so each ZONE_SLOTS place lands on a wall, front (where the visitor
+ * stands, the bridge side) to back.
+ */
+const PORTAL_COPY: { [L in Lang]: Overrides<(typeof BASE_COPY)[L]> } = {
+  en: {
+    routeFromInstallation: 'Route from the LED portal',
+    stepsFromWall: (n: number) => `${n} steps from the LED portal`,
+    step1Prefix: 'From the LED portal at the Hall 4 end of the bridge, walk ',
+    wallLabel: 'LED portal',
+    wallOffLabel: 'Portal off',
+    wallPlaces: ['Left, middle', 'Right, middle', 'Left, back', 'Right, front', 'Left, front', 'Right, back'],
+    wallStatusAria: (status: string) => `LED portal: ${status}. How it works`,
+    wallSending: 'Sending to the portal…',
+    wallLive: (place: string) => `Now in the portal (${place.toLowerCase()})`,
+    wallSent: (place: string) => `Sent to the portal (${place.toLowerCase()})`,
+    wallNoWall: 'Sent, but the portal isn’t connected right now',
+    wallWaiting: 'The portal is full, you’re next',
+    wallOffline: 'Can’t reach the portal',
+    wallHint: 'Open an innovation: it appears in the LED portal.',
+    homeIntroWall: 'Find a material and watch it appear in the LED portal.',
+    welcomeLabel: 'Linked to the LED portal',
+    introSteps: ['Choose', 'Send', 'See it in the portal'],
+    welcomeTitle: 'Your picks shape the portal',
+    welcomeBody: 'Choose a material on your phone and watch it take shape on the LED walls of the portal in front of you.',
+  },
+  nl: {
+    routeFromInstallation: 'Route vanaf het LED-portaal',
+    stepsFromWall: (n: number) => `${n} stappen vanaf het LED-portaal`,
+    step1Prefix: 'Wandel vanaf het LED-portaal aan het einde van de brug in Hal 4 ',
+    wallLabel: 'LED-portaal',
+    wallOffLabel: 'Portaal uit',
+    wallPlaces: ['Links, midden', 'Rechts, midden', 'Links, achter', 'Rechts, voor', 'Links, voor', 'Rechts, achter'],
+    wallStatusAria: (status: string) => `LED-portaal: ${status}. Hoe het werkt`,
+    wallSending: 'Naar het portaal sturen…',
+    wallLive: (place: string) => `Nu in het portaal (${place.toLowerCase()})`,
+    wallSent: (place: string) => `Naar het portaal gestuurd (${place.toLowerCase()})`,
+    wallNoWall: 'Verstuurd, maar het portaal is nu niet verbonden',
+    wallWaiting: 'Het portaal is vol, jij bent de volgende',
+    wallOffline: 'Het portaal is niet bereikbaar',
+    wallHint: 'Open een innovatie: ze verschijnt in het LED-portaal.',
+    homeIntroWall: 'Zoek een materiaal en zie het verschijnen in het LED-portaal.',
+    welcomeLabel: 'Gekoppeld aan het LED-portaal',
+    introSteps: ['Kies', 'Stuur', 'Zie het in het portaal'],
+    welcomeTitle: 'Jouw keuzes vormen het portaal',
+    welcomeBody: 'Kies een materiaal op je telefoon en zie het vorm krijgen op de LED-wanden van het portaal voor je.',
+  },
+  fr: {
+    routeFromInstallation: 'Itinéraire depuis le portail LED',
+    stepsFromWall: (n: number) => `${n} étapes depuis le portail LED`,
+    step1Prefix: 'Depuis le portail LED au bout de la passerelle, dans le Hall 4, marchez ',
+    wallLabel: 'Portail LED',
+    wallOffLabel: 'Portail éteint',
+    wallPlaces: ['Gauche, milieu', 'Droite, milieu', 'Gauche, fond', 'Droite, entrée', 'Gauche, entrée', 'Droite, fond'],
+    wallStatusAria: (status: string) => `Portail LED : ${status}. Comment ça marche`,
+    wallSending: 'Envoi vers le portail…',
+    wallLive: (place: string) => `Dans le portail (${place.toLowerCase()})`,
+    wallSent: (place: string) => `Envoyé au portail (${place.toLowerCase()})`,
+    wallNoWall: 'Envoyé, mais le portail n’est pas connecté',
+    wallWaiting: 'Le portail est complet, vous êtes le suivant',
+    wallOffline: 'Le portail est injoignable',
+    wallHint: 'Ouvrez une innovation : elle apparaît dans le portail LED.',
+    homeIntroWall: 'Trouvez un matériau et voyez-le apparaître dans le portail LED.',
+    welcomeLabel: 'Relié au portail LED',
+    introSteps: ['Choisir', 'Envoyer', 'Le voir dans le portail'],
+    welcomeTitle: 'Vos choix façonnent le portail',
+    welcomeBody:
+      'Choisissez un matériau sur votre téléphone et regardez-le prendre forme sur les parois LED du portail devant vous.',
+  },
+};
+
+/** Full UI string dictionary across EN, NL, and FR, for where the visitor stands (touch wall or portal). */
+export const UI_COPY = (
+  here === 'portal'
+    ? {
+        en: { ...BASE_COPY.en, ...PORTAL_COPY.en },
+        nl: { ...BASE_COPY.nl, ...PORTAL_COPY.nl },
+        fr: { ...BASE_COPY.fr, ...PORTAL_COPY.fr },
+      }
+    : BASE_COPY
+) as typeof BASE_COPY;

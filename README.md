@@ -36,6 +36,10 @@ The wall installation ([TouchWall](https://github.com/IanBakeland/TouchWall): 40
 
 Opened from the wall's QR code, Home starts with a few-second demonstration: the phone's pick flies to the wall as particles and forms there. The first material opens the same demonstration with the visitor's own material at its own place; every later one gets a notice at the bottom with what was picked (as the wall names it) and where: from *Sending to the wall…* to *Now on the wall, left* (a wall is listening), *Sent to the wall, left* (the Worker does not say), *Sent, but the wall isn't connected right now*, *The wall is full, you're next* (the site asks again every 3 s), or *Can't reach the wall*. No zone numbers: the wall's six places are named by where they sit (far left … far right). A small indicator right of A@W keeps that place in view and replays the demonstration with the visitor's own pick (DESIGN.md §7.1). Opened without a room (a typed URL, a shared link), the site works exactly as before and sends nothing.
 
+### The LED portal link
+
+The LED portal at the Hall 4 end of the bridge shows the same particle wall on its two LED walls (TouchWall `portal.html`). It has a printed QR code of its own: `?room=<portal code>&at=portal`. Its own room means a phone steers only the installation whose code it scanned. `&at=portal` (kept for the tab in `src/state/qr-link.ts`, like the room) makes the portal play the wall's part everywhere: the map puts *You are here* at the portal and every route starts there (`src/data/venue.ts`), and the texts speak of the portal, its places named by LED wall and depth (*Left, back*, *Right, front*; `PORTAL_COPY` in `src/data/i18n.ts`). Scanning the touch wall's code later in the same tab moves the visitor back to the wall.
+
 ---
 
 ## 2. Technology stack
@@ -125,6 +129,7 @@ flowchart LR
     │   └── venue.ts              # Two-hall floor plan geometry & standRouteInfo()
     ├── state/
     │   ├── app-state.tsx         # AppStateProvider, toast, tap() haptics, QR-safe navigateBack()
+    │   ├── qr-link.ts            # What the scanned QR code says: room, and at the wall or the portal
     │   └── wall-link.ts          # Touch wall link: room, session id, product / ping, clear on leaving
     ├── components/
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
@@ -195,6 +200,7 @@ npm run dev
 Open `http://localhost:5173` in your browser.
 - On **desktop**, the app renders inside a centered `430 px` mobile viewport frame so proportions and bottom sheets match a real smartphone.
 - To test on a **physical phone** on the same Wi-Fi network, run `npx vite --host` and scan/open the printed network URL on your phone.
+- To test the **portal link**: open TouchWall's `portal.html` and this site with `?room=<code>&at=portal`.
 - To test the **touch wall link**: start the wall (`npm run dev:fake` in TouchWall), read its room code from the QR code (or `localStorage.aw_room` in the wall's tab), and open this site's printed URL with `?room=<code>` (Vite moves to `:5174` when the wall already uses `:5173`). Picks appear on the wall within a second.
 
 ---
@@ -271,7 +277,7 @@ On iPhone, Safari 26 shows a page behind its status bar (Dynamic Island) and its
 
 ### Content limitations & honest markers
 
-- **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 4 on the left, `106+` → Hall 5 on the right; on the real plan Hall 4 holds stands 1–196 and Hall 5 201–324). The touch wall stands at the Hall 5 entrance and every route starts there; the portal stands at the Hall 4 end of the bridge. Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
+- **Illustrative floor plan**: The Excel export includes stand numbers (`1–176`) without hall coordinates. `src/data/venue.ts` deterministically maps stands onto a two-hall A@W layout (`1–105` → Hall 4 on the left, `106+` → Hall 5 on the right; on the real plan Hall 4 holds stands 1–196 and Hall 5 201–324). The touch wall stands at the Hall 5 entrance and every route starts there, unless the visitor scanned the portal's code: then routes start at the portal, at the Hall 4 end of the bridge. Hall numbers, aisles, zones, distances, and walking minutes are visibly flagged with `<ExampleBadge>` and blue `[brackets]`. Swapping in real booth coordinates requires updating only `src/data/venue.ts`.
 - **Scan & Pin**: The detail page's Scan & Pin button opens the exhibitor's `pinUrl` from the export (A@W's lead site, a new tab). The export has one link per *exhibitor*, not per product. The site keeps no pin state of its own: it cannot see whether the visitor pinned there.
 - **Trilingual EN | NL | FR localization + device locale detection**: Automatically detects `en`, `nl`, or `fr` from `navigator.languages` (defaulting to `en`) and translates both UI chrome and the 214 product titles, descriptions, categories, and subcategories across the entire app. There is no language switch: the flag on the detail page looked like a language switch but the design meant it as the exhibitor's country, which the export does not contain, so it was removed (add a `Country` column to the export to show it).
 - **Verbatim source titles**: Truncated titles in the Excel source (e.g. `"…ANTI-GLARE CON"`) are displayed unaltered.
