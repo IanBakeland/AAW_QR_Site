@@ -38,7 +38,7 @@ Opened from the wall's QR code, Home starts with a few-second demonstration: the
 
 ### The LED portal link
 
-The LED portal at the Hall 4 end of the bridge shows the same particle wall on its two LED walls (TouchWall `portal.html`). It has a printed QR code of its own: `?room=<portal code>&at=portal`. Its own room means a phone steers only the installation whose code it scanned. `&at=portal` (kept for the tab in `src/state/qr-link.ts`, like the room) makes the portal play the wall's part everywhere: the map puts *You are here* at the portal and every route starts there (`src/data/venue.ts`), and the texts speak of the portal, its places named by LED wall and depth (*Left, back*, *Right, front*; `PORTAL_COPY` in `src/data/i18n.ts`). Scanning the touch wall's code later in the same tab moves the visitor back to the wall.
+The LED portal at the Hall 4 end of the bridge shows the same particle wall on its two LED walls (TouchWall `portal.html`). We do not have the means to build the real portal, so it is shown virtually: a 3D model on a screen whose LED walls show the particle wall. It has a printed QR code of its own: `?room=<portal code>&at=portal`. Its own room means a phone steers only the installation whose code it scanned. `&at=portal` (kept for the tab in `src/state/qr-link.ts`, like the room) makes the portal play the wall's part everywhere: the map puts *You are here* at the portal and every route starts there (`src/data/venue.ts`), and the texts speak of the portal, its places named by LED wall and depth (*Left, back*, *Right, front*; `PORTAL_COPY` in `src/data/i18n.ts`). Scanning the touch wall's code later in the same tab moves the visitor back to the wall.
 
 ---
 
