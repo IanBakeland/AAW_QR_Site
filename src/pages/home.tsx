@@ -13,7 +13,7 @@ import { colors, type } from '@/theme';
 
 /**
  * Home, on the Figma "home" frame (Frame 58, 440 × 956): centred A@W wordmark and intro, the
- * fifteen subcategory tags joined by one thin line, the wall cloud and three chevrons to the
+ * fifteen subcategory tags joined by one thin line (no loose ends), the wall cloud and three chevrons to the
  * full list. English only, like the frame. The tags keep the frame's look but are respaced on an
  * even rhythm (no overlaps, nothing past the screen edge). Positions scale with the screen: x with
  * the width, y with the height, sizes with the smaller of the two so rows never collide.
@@ -53,17 +53,16 @@ const TAG_H = 40;
 const TAG_LEAN = 28; // px a tag of depth 1 moves at full tilt: clearly visible; the lean freezes under a finger
 
 /**
- * The network line: from beside the intro, through a point inside every tag (hidden under it, so the
- * line runs edge to edge between tags), and into the chevrons to the full list. The order skips
- * between rows now and then, so a few long diagonals cross the web like in the Figma frame.
- * Tag points are [tag index, u, v] (fractions of the tag); free ends are [-1, x, y] in frame px.
+ * The network line: through a point inside every tag (hidden under it, so the line runs edge to edge
+ * between tags), starting in Ceilings and ending in Roof covering: no loose ends (ends running into the
+ * open from those two read as lines to nowhere). The order skips between rows now and then, so a few
+ * long diagonals cross the web like in the Figma frame. Points are [tag index, u, v] (fractions of the
+ * tag); a free point would be [-1, x, y] in frame px.
  */
 const LINE: [number, number, number][] = [
-  [-1, 388, 160],
   [1, 0.5, 0.4], [3, 0.4, 0.5], [0, 0.35, 0.6], [2, 0.3, 0.5], [4, 0.7, 0.4], [5, 0.6, 0.5],
   [7, 0.4, 0.4], [9, 0.25, 0.4], [6, 0.3, 0.6], [8, 0.5, 0.5], [11, 0.6, 0.6], [13, 0.35, 0.5],
   [10, 0.4, 0.4], [12, 0.55, 0.5], [14, 0.65, 0.4],
-  [-1, 220, 858],
 ];
 
 const subCounts = countBy((i) => i.subcategory.en);
