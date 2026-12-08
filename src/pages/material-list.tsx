@@ -1,20 +1,33 @@
-import { type UIEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { type KeyboardEvent, type RefObject, type UIEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { motion, useReducedMotion } from 'motion/react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { MaterialCard } from '@/components/material-card';
-import { AppText, BrandHeader, Chip } from '@/components/ui';
+import { AppText, BrandHeader, Chip, GoArrow, Icon, MapPinGlyph } from '@/components/ui';
 import { type FieldFilter, WallField } from '@/components/wall-field';
-import { categories, categoryOfSub, innovations, localizedCategory, localizedSub, subcategoriesOf, UI_COPY } from '@/data';
+import {
+  categories,
+  categoryOfSub,
+  innovations,
+  type Lang,
+  localizedCategory,
+  localizedSub,
+  search,
+  type StandHit,
+  subcategoriesOf,
+  UI_COPY,
+} from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { wallConnected } from '@/state/wall-link';
-import { colors, motionTokens, space } from '@/theme';
+import { colors, motionTokens, space, type } from '@/theme';
 
 // The «« / A@W bar: at rest its row sits BAR_TOP from the top (clear of a notch); stuck, BAR px stay
 // in view: 10 px above the 46 px row.
 const BAR_TOP = 'max(52px, calc(var(--safe-top) + 12px))';
 const BAR_REST = `(${BAR_TOP} + 46px)`;
 const BAR = 56;
+const SAVE_QUERY_MS = 300; // the query goes into the URL (?q=) after a pause, so Back from a result restores it
 
 /**
  * Product overview + filter (Figma "final designs", Frames 55 / 56):
@@ -29,7 +42,7 @@ const BAR = 56;
  */
 export function MaterialListPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialSub = searchParams.get('sub') ?? undefined;
   const initialCat = initialSub ? categoryOfSub(initialSub)?.key : undefined;
 
@@ -37,6 +50,13 @@ export function MaterialListPage() {
   const t = UI_COPY[lang];
   const [cat, setCat] = useState<string | undefined>(initialCat);
   const [sub, setSub] = useState<string | undefined>(initialSub);
+
+  // Search: the filter line turns into a search field. It searches all innovations (the filters wait
+  // until it is closed); an empty field shows the list as it was.
+  const [searching, setSearching] = useState(searchParams.has('q'));
+  const [query, setQuery] = useState(searchParams.get('q') ?? '');
+  const typed = useDeferredValue(query); // typing stays instant; the list follows a frame later if busy
+  const found = useMemo(() => (searching && typed.trim() ? search(typed, lang) : null), [searching, typed, lang]);
 
   const data = useMemo(
     () => innovations.filter((i) => (!cat || i.category.en === cat) && (!sub || i.subcategory.en === sub)),
@@ -49,10 +69,59 @@ export function MaterialListPage() {
     [cat, sub, data],
   );
 
-  // Sync the currently filtered IDs to session state so the detail page knows the active selection.
+  const shown = found ? found.items : data;
+
+  // Sync the shown IDs to session state so the detail page's Previous / Next walks this selection.
   useEffect(() => {
-    setResults(data.map((i) => i.id));
-  }, [data, setResults]);
+    setResults(shown.map((i) => i.id));
+  }, [shown, setResults]);
+
+  // ?q= in the URL (replaced, not pushed): Back from a result comes back to the same search
+  const saveQuery = () => {
+    const next = new URLSearchParams(window.location.search);
+    if (searching) next.set('q', query);
+    else next.delete('q');
+    if (next.toString() !== window.location.search.replace(/^\?/, '')) setSearchParams(next, { replace: true });
+  };
+  const saveQueryRef = useRef(saveQuery);
+  useEffect(() => {
+    saveQueryRef.current = saveQuery;
+  });
+  useEffect(() => {
+    const id = setTimeout(() => saveQueryRef.current(), SAVE_QUERY_MS);
+    return () => clearTimeout(id);
+  }, [searching, query]);
+
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const openSearch = () => {
+    tap();
+    // render the field now, inside this tap: iOS only opens the keyboard for a focus() during a user gesture.
+    // The heading band leaves while searching, so the field sits right under the bar and the results get
+    // the screen above the keyboard, whatever the scroll position (iOS moves it when the keyboard opens).
+    flushSync(() => setSearching(true));
+    if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+    inputRef.current?.focus({ preventScroll: true });
+  };
+  const closeSearch = () => {
+    tap();
+    setSearching(false);
+    setQuery('');
+  };
+  const clearQuery = () => {
+    tap();
+    setQuery('');
+    inputRef.current?.focus();
+  };
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') e.currentTarget.blur(); // "Search" on the keyboard: hide it, show the results
+    if (e.key === 'Escape') closeSearch();
+  };
+  // dragging the list puts the keyboard away, as in iOS's own lists
+  const onTouchMove = () => {
+    if (document.activeElement === inputRef.current) inputRef.current?.blur();
+  };
 
   // Filters only filter: the touch wall shows materials, not categories (an opened innovation).
   const pickCat = (key?: string) => {
@@ -117,7 +186,12 @@ export function MaterialListPage() {
   return (
     <main className="edge-stage relative h-full w-full overflow-hidden bg-bg">
       {/* edge-scroll: on phones the list scrolls on behind Safari's bars */}
-      <div className="edge-scroll h-full w-full overflow-x-hidden overflow-y-auto overscroll-y-contain" onScroll={onScroll}>
+      <div
+        ref={scrollerRef}
+        className="edge-scroll h-full w-full overflow-x-hidden overflow-y-auto overscroll-y-contain"
+        onScroll={onScroll}
+        onTouchMove={searching ? onTouchMove : undefined}
+      >
         <div
           className="relative"
           style={{ containerType: 'inline-size', paddingBottom: `calc(var(--safe-bottom) + ${space.xxxl}px)` }}
@@ -137,6 +211,7 @@ export function MaterialListPage() {
             <BrandHeader onBack={goUp} backLabel={t.backToOverview} homeLabel={t.toHome} />
           </div>
 
+          {!searching && (
           <header className="relative" style={{ marginTop: `calc(-1 * ${BAR_REST})` }}>
             {/* Header band: the only place the filter flight may appear */}
             <div className="relative" style={{ paddingTop: `calc${BAR_REST}` }}>
@@ -159,27 +234,84 @@ export function MaterialListPage() {
               )}
             </div>
           </header>
+          )}
 
-          {/* The filter line sticks right under the bar; cards fade out beneath it */}
+          {/* The filter line sticks right under the bar; cards fade out beneath it. The search starts
+              from its first button and takes the line's place, so it costs no extra height. */}
           <div
             className="sticky z-20 bg-bg pt-2 pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']"
             style={{ top: `calc(var(--edge-top, 0px) + ${BAR}px)`, marginTop: -1 }}
           >
-            <div
-              ref={rowRef}
-              role="region"
-              aria-label={t.productGroupsRegion}
-              className="no-scrollbar flex gap-2.5 overflow-x-auto px-3"
-            >
-              <Chip label={t.allFilter} selected={!cat} onClick={() => pickCat()} />
-              {chips.map((c) => (
-                <motion.div key={c.id} layout="position" transition={motionTokens.snappy} className="shrink-0">
-                  <Chip label={c.label} selected={c.selected} onClick={c.pick} />
-                </motion.div>
-              ))}
-            </div>
+            {searching ? (
+              <SearchField
+                inputRef={inputRef}
+                query={query}
+                lang={lang}
+                onChange={setQuery}
+                onClear={clearQuery}
+                onCancel={closeSearch}
+                onKeyDown={onSearchKey}
+              />
+            ) : (
+              <div
+                ref={rowRef}
+                role="region"
+                aria-label={t.productGroupsRegion}
+                className="no-scrollbar flex gap-2.5 overflow-x-auto px-3"
+              >
+                <button
+                  type="button"
+                  onClick={openSearch}
+                  aria-label={t.openSearch}
+                  className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center border border-solid border-paper bg-transparent p-0 transition-opacity duration-100 select-none hover:opacity-90 active:opacity-65"
+                >
+                  <Icon name="search" size={20} color={colors.text} />
+                </button>
+                <Chip label={t.allFilter} selected={!cat} onClick={() => pickCat()} />
+                {chips.map((c) => (
+                  <motion.div key={c.id} layout="position" transition={motionTokens.snappy} className="shrink-0">
+                    <Chip label={c.label} selected={c.selected} onClick={c.pick} />
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </div>
 
+          {found ? (
+            // a tap on a result saves the query first (the debounced save may not have run yet)
+            <section
+              aria-label={t.innovationsListRegion}
+              className="relative mt-[7px] pr-[13px] pl-3"
+              onClickCapture={saveQuery}
+            >
+              <AppText as="p" variant="label" color={colors.muted} aria-live="polite" className="mb-2.5">
+                {found.items.length ? t.searchCount(found.items.length) : ''}
+              </AppText>
+              {found.stands.length > 0 && (
+                <div className="mb-3.5 flex flex-col gap-2">
+                  {found.stands.map((s) => (
+                    <StandRow key={s.stand} hit={s} lang={lang} />
+                  ))}
+                </div>
+              )}
+              {found.items.length > 0 ? (
+                <div className="flex flex-col gap-2.5">
+                  {found.items.map((item, index) => (
+                    <MaterialCard key={item.id} item={item} index={index} lang={lang} size="sm" />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-start gap-2 pt-4">
+                  <AppText as="h2" variant="heading">
+                    {t.noResultsTitle}
+                  </AppText>
+                  <AppText as="p" variant="small" color={colors.muted}>
+                    {t.noResultsQuery(typed.trim())}
+                  </AppText>
+                </div>
+              )}
+            </section>
+          ) : (
           <section aria-label={t.innovationsListRegion} className="relative mt-[7px] pr-[13px] pl-3">
             {data.length > 0 ? (
               <div className="flex flex-col gap-2.5">
@@ -201,8 +333,105 @@ export function MaterialListPage() {
               </div>
             )}
           </section>
+          )}
         </div>
       </div>
     </main>
+  );
+}
+
+/**
+ * The search field in the filter line's place: same height and white outline as the chips, the accent
+ * blue on focus. 16 px text, or iOS zooms the page in on focus.
+ */
+function SearchField({
+  inputRef,
+  query,
+  lang,
+  onChange,
+  onClear,
+  onCancel,
+  onKeyDown,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  query: string;
+  lang: Lang;
+  onChange: (q: string) => void;
+  onClear: () => void;
+  onCancel: () => void;
+  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+}) {
+  const t = UI_COPY[lang];
+  const reduced = useReducedMotion();
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reduced ? 0 : motionTokens.ui, ease: motionTokens.ease }}
+      className="flex items-center gap-1 pr-1 pl-3"
+    >
+      <label className="flex h-[42px] min-w-0 flex-1 cursor-text items-center border border-solid border-paper pl-3 transition-colors duration-200 focus-within:border-accent focus-within:shadow-[inset_0_0_0_1px_var(--color-accent)]">
+        <Icon name="search" size={18} color={colors.text} />
+        <input
+          ref={inputRef}
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={t.searchPlaceholder}
+          aria-label={t.openSearch}
+          className="search-input h-full min-w-0 flex-1 border-0 bg-transparent py-0 pr-1 pl-2.5 text-text caret-accent placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
+          style={{ ...type.bodyLg, fontWeight: 400 }}
+        />
+        {query ? (
+          <button
+            type="button"
+            aria-label={t.clearSearch}
+            onPointerDown={(e) => e.preventDefault()} // keep the keyboard open
+            onClick={onClear}
+            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center border-0 bg-transparent p-0 active:opacity-60"
+          >
+            <Icon name="close" size={16} color={colors.text} />
+          </button>
+        ) : null}
+      </label>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="h-[44px] shrink-0 border-0 bg-transparent px-2.5 text-text transition-opacity duration-100 select-none active:opacity-60"
+      >
+        <AppText variant="tagLg">{t.cancelSearch}</AppText>
+      </button>
+    </motion.div>
+  );
+}
+
+/** A stand the query names (its number, or its exhibitor): straight to the route, as Find on map does. */
+function StandRow({ hit, lang }: { hit: StandHit; lang: Lang }) {
+  const t = UI_COPY[lang];
+  return (
+    <Link
+      to={`/stand/${hit.stand}`}
+      onClick={() => tap()}
+      aria-label={t.standRouteAria(hit.exhibitor, hit.stand)}
+      className="flex min-h-[52px] items-center gap-3 bg-accent py-2 pr-4 pl-3 no-underline transition-[scale,filter] duration-100 select-none active:scale-[0.98] active:brightness-90"
+    >
+      <MapPinGlyph />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <AppText variant="exhibitor" lines={1} style={{ fontSize: 13, lineHeight: '15px' }}>
+          {hit.exhibitor}
+        </AppText>
+        <AppText variant="bodyStrong" style={{ fontWeight: 700 }}>
+          {t.standTag(hit.stand)} · {t.findOnMap}
+        </AppText>
+      </span>
+      <GoArrow />
+    </Link>
   );
 }

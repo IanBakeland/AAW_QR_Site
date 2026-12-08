@@ -181,6 +181,11 @@ html.edge .edge-under {
   outline-offset: 2px;
 }
 
+/* The search field shows focus on its own frame (blue, 2 px): no second ring around the text inside */
+.search-input:focus-visible {
+  outline: none;
+}
+
 /* Natural interaction states */
 button,
 a {
