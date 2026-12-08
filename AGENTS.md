@@ -6,7 +6,7 @@ Central instruction guide for AI coding agents and human contributors working on
 
 ## 1. Project overview
 
-`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), pin them on the exhibitor's Scan & Pin page (the export's `pinUrl`), and navigate to exhibitor stands. The QR code on the A@W touch wall ([TouchWall](https://github.com/IanBakeland/TouchWall)) opens this site with `?room=<code>`; then every innovation the visitor opens also forms in their own place on that wall (categories only browse) (`src/state/wall-link.ts`).
+`AAW_QR_Site` is the **mobile website** edition of the Architect@Work (A@W) visitor prototype. Visitors scan a QR code at the exhibition to browse the real **A@W Frankfurt 2026** innovations export (214 innovations from 142 exhibitors across 4 product groups and 25 subcategories), pin them on the exhibitor's Scan & Pin page (the export's `pinUrl`), and navigate to exhibitor stands. The QR code on the A@W touch wall ([TouchWall](https://github.com/IanBakeland/TouchWall)) opens this site with `?room=<code>`; then every innovation the visitor opens also forms in their own place on that wall while its page is open, and leaves the wall when the visitor leaves the page (categories only browse) (`src/state/wall-link.ts`).
 
 ### Non-negotiable rules (in priority order)
 
@@ -84,7 +84,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   └── venue.ts              # Illustrative 2-hall floor plan, pre-sorted booths, standRouteInfo()
     ├── state/
     │   ├── app-state.tsx         # Session context (lang, results, toast, wall), tap(), navigateBack()
-    │   └── wall-link.ts          # Touch wall link: room + session id, select / product / ping, queue retry
+    │   └── wall-link.ts          # Touch wall link: room + session id, product / ping / clear on leaving, queue retry
     ├── components/
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons

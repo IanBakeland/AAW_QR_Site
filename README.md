@@ -1,6 +1,6 @@
 # Architect@Work — Mobile Web & QR Visitor App
 
-A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, pin them on the exhibitor's Scan & Pin page, and navigate to exhibitor stands. Opened from the QR code on the **A@W touch wall**, every innovation they open also forms in their own place on that wall.
+A fast **mobile website** for the **Architect@Work Kortrijk 2027** exhibition. Visitors scan a QR code in the venue to explore **214 real product innovations from 142 exhibitors** across 4 product groups and 25 subcategories, pin them on the exhibitor's Scan & Pin page, and navigate to exhibitor stands. Opened from the QR code of the **A@W touch wall** (printed next to it), every innovation they open also forms in their own place on that wall, for as long as its page stays open.
 
 | | |
 |---|---|
@@ -85,7 +85,7 @@ flowchart LR
 2. **Pre-indexed data layer (`src/data/index.ts`)**: At startup, all 214 items are indexed once into JavaScript `Map` structures (`byId`, `atStand`, `categoryOf`, `subcategoriesOf`, EN/NL/FR category/subcategory labels, and a per-language search index built on the first query). Every lookup runs in **O(1)** time; a search scores all items in about 1 ms.
 3. **Decoupled venue model (`src/data/venue.ts`)**: Computes the illustrative two-hall floor plan, pre-sorts booth blocks in isometric painter's order, and caches `standRouteInfo(stand)` results—completely separated from the `<svg>` renderer in `src/components/iso-map.tsx`.
 4. **Session state (`src/state/app-state.tsx`)**: A single `AppStateProvider` holds `lang`, `results` (for Previous/Next paging on detail), and `toast()`. Nothing is stored in `localStorage` so shared demo phones reset cleanly on reload.
-5. **Touch wall link (`src/state/wall-link.ts`)**: The wall and the phones never talk directly. Both use the phone server of the wall project, a Cloudflare Worker with one Durable Object per room: phones send `GET api/product?p=` and `api/ping` with the room and an anonymous session id, and the wall listens to a Server-Sent Events stream of the six zones. The wall knows products by their row in its photo library (subcategory 0–24, photo 0–212), so `src/data/wall-ids.json` maps this site's ids to the wall's (generated, see §5).
+5. **Touch wall link (`src/state/wall-link.ts`)**: The wall and the phones never talk directly. Both use the phone server of the wall project, a Cloudflare Worker with one Durable Object per room: phones send `GET api/product?p=` and `api/ping` with the room and an anonymous session id (and `api/select?g=-1` when the visitor leaves the innovation's page: back, the map or any other page, so the material leaves the wall), and the wall listens to a Server-Sent Events stream of the six zones. The wall knows products by their row in its photo library (subcategory 0–24, photo 0–212), so `src/data/wall-ids.json` maps this site's ids to the wall's (generated, see §5).
 6. **Directional router (`src/app.tsx`)**: Tracks route depth (`Home 0 → List 1 → Detail 2 → Stand 3`) to coordinate vertical sheet slides (`Home ↔ List`), horizontal push/pop transitions (`List ↔ Detail ↔ Stand`), and idle-time prefetching of the lazy `StandFinderPage` chunk.
 
 ---
@@ -125,7 +125,7 @@ flowchart LR
     │   └── venue.ts              # Two-hall floor plan geometry & standRouteInfo()
     ├── state/
     │   ├── app-state.tsx         # AppStateProvider, toast, tap() haptics, QR-safe navigateBack()
-    │   └── wall-link.ts          # Touch wall link: room, session id, select / product / ping
+    │   └── wall-link.ts          # Touch wall link: room, session id, product / ping, clear on leaving
     ├── components/
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons

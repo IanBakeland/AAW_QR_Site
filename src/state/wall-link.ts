@@ -5,7 +5,8 @@ import wallIds from '@/data/wall-ids.json';
 
 /**
  * Link to the A@W touch wall (TouchWall). The wall's QR code opens this site with `?room=<code>`;
- * from then on, every innovation the visitor opens (detail page) forms in their own zone on the wall.
+ * from then on, every innovation the visitor opens (detail page) forms in their own zone on the wall,
+ * and stays there while that page is open: leaving it (back, the map, another page) clears the zone.
  * Only materials: categories and filters stay on the phone (they used to steer the wall too, which
  * visitors did not read as "my material").
  *
@@ -13,8 +14,10 @@ import wallIds from '@/data/wall-ids.json';
  * a Cloudflare Worker (TouchWall `worker/index.js` + `server/hub.js`, one Durable Object per room).
  *   GET api/product?room=&sid=&p=   innovation p (wall photo id)
  *   GET api/ping?room=&sid=         keep the zone; the server drops a phone quiet for 90 s
+ *   GET api/select?room=&sid=&g=-1  clear: this phone leaves the wall
  * Every answer is { slot, group, product, walls }: slot 0..5 = the place on the wall (WALL_PLACES), null =
  * all six are busy and this phone is next in line; walls = walls listening to the room (newer Workers only).
+ * Newer Workers give a new pick the place held longest when all six are busy; that phone's place expires.
  * Ids come from wall-ids.json (scripts/import-wall-ids.py).
  *
  * Opened without a room (typed URL, shared link), the site works as before and sends nothing.
@@ -25,6 +28,7 @@ const API = import.meta.env.VITE_PHONE_SERVER || 'https://aw-materiaalmuur-phone
 const ROOM_PATTERN = /^[A-Za-z0-9_-]{8,64}$/; // the Worker's own check: anything else is never sent
 const PING_MS = 30_000; // TouchWall config.zones.pingInterval: two missed pings still fit in the 90 s timeout
 const WAIT_RETRY_MS = 3_000; // while every zone is busy, ask again this often
+const LEAVE_MS = 400; // leaving a detail page clears the zone after this, unless another innovation opens
 
 const photos: Record<string, number | undefined> = wallIds.photos;
 
@@ -63,6 +67,8 @@ export type WallStatus = {
 export type WallLink = {
   /** Form one innovation (Excel id) in this phone's zone. */
   showInnovation: (id: string) => void;
+  /** The visitor left the innovation's page: its material leaves the wall. */
+  leave: () => void;
 };
 
 // sessionStorage, not localStorage: one tab = one visitor, and a reload keeps the zone, but a
@@ -110,7 +116,9 @@ const sid = room ? readSid() : '';
 /** True when this tab was opened from the wall's QR code (now or earlier in this tab). */
 export const wallConnected = room !== '';
 
-async function request(route: 'product' | 'ping', params: Record<string, string> = {}) {
+type Route = 'product' | 'ping' | 'select';
+
+async function request(route: Route, params: Record<string, string> = {}) {
   const res = await fetch(`${API}api/${route}?${new URLSearchParams({ room, sid, ...params })}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`wall ${route}: HTTP ${res.status}`);
   return (await res.json()) as WallReply;
@@ -128,6 +136,7 @@ function createWallLink() {
   let last: WallReply = { slot: null, group: null, product: -1 };
   let latest = 0; // number of the newest tap: older answers are ignored
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   function set(next: WallStatus, tap: boolean) {
     const same = next.phase === status.phase && next.place === status.place && next.walls === status.walls;
@@ -136,9 +145,10 @@ function createWallLink() {
   }
 
   // `tap` = the visitor did something: always confirm it. Pings only report changes.
-  async function send(route: 'product' | 'ping', params: Record<string, string>, tap: boolean, pick = status.pick) {
+  // `fresh` = this request replaces everything before it (a pick, or leaving the page)
+  async function send(route: Route, params: Record<string, string>, tap: boolean, pick = status.pick, fresh = tap) {
     if (!room) return;
-    const id = tap ? ++latest : latest;
+    const id = fresh ? ++latest : latest;
     if (tap) set({ ...status, phase: 'sending', pick }, true);
     let reply: WallReply;
     try {
@@ -168,9 +178,19 @@ function createWallLink() {
 
   return {
     showInnovation(id: string) {
+      clearTimeout(leaveTimer); // straight from one innovation to the next: no clear in between
       const p = photos[id];
       const label = byId(id)?.title.en ?? '';
       if (p !== undefined) void send('product', { p: String(p) }, true, { label, ids: [id] });
+    },
+
+    leave() {
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(() => {
+        if (last.group === null && status.phase !== 'sending') return; // nothing on the wall
+        clearTimeout(waitTimer);
+        void send('select', { g: '-1' }, false, undefined, true);
+      }, LEAVE_MS);
     },
 
     start(onStatus: (status: WallStatus, tap: boolean) => void) {
@@ -189,6 +209,7 @@ function createWallLink() {
         listener = () => {};
         clearInterval(keepAlive);
         clearTimeout(waitTimer);
+        clearTimeout(leaveTimer);
         document.removeEventListener('visibilitychange', onVisible);
       };
     },

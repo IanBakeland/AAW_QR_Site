@@ -172,8 +172,12 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   const t = UI_COPY[lang];
   const more = atStand(item.stand).filter((i) => i.id !== item.id);
 
-  // Opening an innovation forms it in the visitor's zone on the touch wall.
-  useEffect(() => wall.showInnovation(item.id), [wall, item.id]);
+  // Opening an innovation forms it in the visitor's zone on the touch wall; it stays while this
+  // page is open and leaves the wall when the visitor goes back, to the map or anywhere else.
+  useEffect(() => {
+    wall.showInnovation(item.id);
+    return wall.leave;
+  }, [wall, item.id]);
 
   const [slide, setSlide] = useState(0);
   const [lightFirst, setLightFirst] = useState(false);
