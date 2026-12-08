@@ -1,6 +1,6 @@
 import { useGesture } from '@use-gesture/react';
-import { animate, motion, useMotionValue } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Drawer } from 'vaul';
 
@@ -10,13 +10,26 @@ import { AppText, BrandHeader, Placeholder } from '@/components/ui';
 import { atStand, byId, localizeAisle, localizeZone, UI_COPY } from '@/data';
 import { standRouteInfo } from '@/data/venue';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
-import { colors, space } from '@/theme';
+import { colors, motionTokens, space } from '@/theme';
 
 const MIN_ZOOM = 0.55;
 const MAX_ZOOM = 2.6;
 const COLLAPSED_SNAP = '116px';
 const EXPANDED_SNAP = '304px';
 const FULL_SHARE = 0.84; // third snap: the sheet over most of the page, for the stand's innovations
+// The open sheet (EXPANDED_SNAP) covers more of the map than the reserved COLLAPSED_SNAP: the map lifts by
+// half the difference, so in the plan's own frame that half is lost at the top and at the bottom.
+const MAP_LIFT = (parseFloat(EXPANDED_SNAP) - parseFloat(COLLAPSED_SNAP)) / 2;
+// Frame the route where nothing covers it: inside the lift, and left of the 3D | 2D switch
+// (16 px margin + 100 px switch + 8 px gap), so the stand's tag never slides under it.
+const MAP_INSET = { top: MAP_LIFT, bottom: MAP_LIFT, right: 124 };
+// pan glide after a flick: release speed (px/ms) × GLIDE_DISTANCE ms of travel, at most GLIDE_MAX px (a hard
+// flick should nudge the plan on, not throw the route off screen), eased out over GLIDE_TIME s
+const GLIDE_MIN_SPEED = 0.15;
+const GLIDE_DISTANCE = 110;
+const GLIDE_MAX = 140;
+const GLIDE_TIME = 0.5;
+const GLIDE_EASE = [0.25, 1, 0.5, 1] as const; // ease-out-quart: fast start, long soft stop
 
 export function StandFinderPage() {
   const { stand: standParam } = useParams<{ stand: string }>();
@@ -31,6 +44,20 @@ export function StandFinderPage() {
   const { lang } = useAppState();
   const t = UI_COPY[lang];
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
+  // 3D ↔ 2D: the new plan fades in over the old one's place instead of snapping (opacity only: the map is
+  // one large GPU layer, so this costs no re-layout). Before paint, so the new plan never flashes in full.
+  const reduced = useReducedMotion();
+  const mapLayerRef = useRef<HTMLDivElement | null>(null);
+  const firstMode = useRef(true);
+  useLayoutEffect(() => {
+    if (firstMode.current) {
+      firstMode.current = false;
+      return;
+    }
+    if (reduced || !mapLayerRef.current) return;
+    const fade = animate(mapLayerRef.current, { opacity: [0, 1] }, { duration: motionTokens.ui, ease: 'easeOut' });
+    return () => fade.stop();
+  }, [mode, reduced]);
   const [snap, setSnap] = useState<number | string | null>(EXPANDED_SNAP);
 
   const pageRef = useRef<HTMLElement | null>(null);
@@ -75,8 +102,24 @@ export function StandFinderPage() {
     return [Math.max(-limitX, Math.min(limitX, nx)), Math.max(-limitY, Math.min(limitY, ny))] as const;
   };
 
+  // A flick keeps the plan gliding a little and easing out, like a native scroll view. Any new touch stops
+  // the glide where it is. While a finger moves the plan, the wall dots hold still (.map-moving, index.css):
+  // the plan is one large SVG and every animated dot is a repaint inside it.
+  const glide = useRef<{ stop: () => void }[]>([]);
+  const stopGlide = () => {
+    glide.current.forEach((a) => a.stop());
+    glide.current = [];
+    transformRef.current.x = panX.get();
+    transformRef.current.y = panY.get();
+  };
+  const setMoving = (on: boolean) => mapStageRef.current?.classList.toggle('map-moving', on);
+
   useGesture(
     {
+      onDragStart: () => {
+        stopGlide();
+        setMoving(true);
+      },
       onDrag: ({ delta: [dx, dy], pinching }) => {
         if (pinching) return;
         const [nx, ny] = clampPan(transformRef.current.x + dx, transformRef.current.y + dy);
@@ -85,6 +128,21 @@ export function StandFinderPage() {
         panX.set(nx);
         panY.set(ny);
       },
+      onDragEnd: ({ velocity: [vx, vy], direction: [sx, sy], pinching }) => {
+        setMoving(false);
+        if (pinching || reduced || Math.hypot(vx, vy) < GLIDE_MIN_SPEED) return;
+        const throwBy = (v: number, dir: number) => dir * Math.min(GLIDE_MAX, v * GLIDE_DISTANCE);
+        const [tx, ty] = clampPan(transformRef.current.x + throwBy(vx, sx), transformRef.current.y + throwBy(vy, sy));
+        transformRef.current.x = tx;
+        transformRef.current.y = ty;
+        const opts = { duration: GLIDE_TIME, ease: GLIDE_EASE };
+        glide.current = [animate(panX, tx, opts), animate(panY, ty, opts)];
+      },
+      onPinchStart: () => {
+        stopGlide();
+        setMoving(true);
+      },
+      onPinchEnd: () => setMoving(false),
       onPinch: ({ offset: [s] }) => {
         const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, s));
         transformRef.current.z = clamped;
@@ -107,21 +165,6 @@ export function StandFinderPage() {
       },
     },
   );
-
-  const springZoom = (nextZ: number) => {
-    tap();
-    const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZ));
-    transformRef.current.z = clamped;
-    animate(zoom, clamped, { type: 'spring', stiffness: 320, damping: 28 });
-  };
-
-  const resetView = () => {
-    tap();
-    transformRef.current = { x: 0, y: 0, z: 1 };
-    animate(zoom, 1, { type: 'spring', stiffness: 320, damping: 28 });
-    animate(panX, 0, { type: 'spring', stiffness: 320, damping: 28 });
-    animate(panY, 0, { type: 'spring', stiffness: 320, damping: 28 });
-  };
 
   const goBack = () => navigateBack(navigate, '/materials');
 
@@ -197,8 +240,16 @@ export function StandFinderPage() {
         style={{ touchAction: 'none', marginBottom: COLLAPSED_SNAP }}
       >
         {mapSize.width > 0 && mapSize.height > 0 ? (
-          // Center the 3× overscan IsoMap canvas (shifted by -width, -height) so GPU pan/zoom never exposes blank edges
+          // The open sheet (EXPANDED_SNAP) covers more than the reserved COLLAPSED_SNAP: lift the map by half
+          // the difference, so the route and the blue stand sit in the middle of what is still visible.
           <motion.div
+            className="pointer-events-none absolute inset-0"
+            animate={{ y: snap === EXPANDED_SNAP ? -MAP_LIFT : 0 }}
+            transition={motionTokens.settle}
+          >
+          {/* Center the 3× overscan IsoMap canvas (shifted by -width, -height) so GPU pan/zoom never exposes blank edges */}
+          <motion.div
+            ref={mapLayerRef}
             className="pointer-events-none absolute origin-center will-change-transform"
             style={{
               left: -mapSize.width,
@@ -217,63 +268,53 @@ export function StandFinderPage() {
               height={mapSize.height}
               lang={lang}
               routeInfo={info}
+              inset={MAP_INSET}
             />
+          </motion.div>
           </motion.div>
         ) : null}
 
-        {/* Stop pointerDown from bubbling to mapStageRef so tapping map controls never starts a drag */}
+        {/* Stop pointerDown from bubbling to mapStageRef so tapping map controls never starts a drag.
+            3D | 2D is one segmented switch (white frame, the white block slides to the chosen view);
+            zooming and panning are touch only. */}
         <div
-          className={`absolute right-4 z-10 flex flex-col ${compact ? 'top-9 gap-1' : 'top-10 gap-2'}`}
+          className={`absolute right-4 z-10 ${compact ? 'top-9' : 'top-10'}`}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {(['3d', '2d'] as const).map((m) => {
-            const activeMode = mode === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={activeMode}
-                aria-label={t.viewModeAria(m)}
-                onClick={() => {
-                  tap();
-                  setMode(m);
-                }}
-                className="flex h-[44px] w-[44px] items-center justify-center border-0 transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
-                style={{ backgroundColor: activeMode ? colors.paper : colors.ink }}
-              >
-                <AppText variant="label" color={activeMode ? colors.ink : colors.text}>
-                  {m}
-                </AppText>
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            aria-label={t.zoomIn}
-            onClick={() => springZoom(transformRef.current.z + 0.35)}
-            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-paper transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
-          >
-            <AppText variant="heading" color={colors.ink}>+</AppText>
-          </button>
-
-          <button
-            type="button"
-            aria-label={t.zoomOut}
-            onClick={() => springZoom(transformRef.current.z - 0.35)}
-            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-paper transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
-          >
-            <AppText variant="heading" color={colors.ink}>–</AppText>
-          </button>
-
-          <button
-            type="button"
-            aria-label={t.resetMapView}
-            onClick={resetView}
-            className="flex h-[44px] w-[44px] items-center justify-center border-0 bg-paper transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none"
-          >
-            <span className="h-[14px] w-[14px] rounded-full border-2 border-ink" aria-hidden="true" />
-          </button>
+          <div role="group" aria-label={t.floorPlan} className="flex border border-solid border-paper bg-ink p-[3px]">
+            {(['3d', '2d'] as const).map((m) => {
+              const activeMode = mode === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={activeMode}
+                  aria-label={t.viewModeAria(m)}
+                  onClick={() => {
+                    if (activeMode) return;
+                    tap();
+                    setMode(m);
+                  }}
+                  className="relative flex h-[38px] w-[46px] items-center justify-center border-0 bg-transparent p-0 select-none"
+                >
+                  {activeMode ? (
+                    <motion.span
+                      layoutId="view-mode"
+                      className="absolute inset-0 bg-paper"
+                      transition={motionTokens.snappy}
+                    />
+                  ) : null}
+                  <AppText
+                    variant="label"
+                    color={activeMode ? colors.ink : colors.text}
+                    className="relative transition-colors duration-150"
+                  >
+                    {m}
+                  </AppText>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* minimal marker that the plan is illustrative, top-right above the controls */}
@@ -314,26 +355,28 @@ export function StandFinderPage() {
                   paddingBottom: `calc(var(--safe-bottom) + ${compact ? space.md : space.lg}px)`,
                 }}
               >
-                <Drawer.Handle preventCycle className="!bg-transparent !h-auto !w-auto !opacity-100 mb-1 self-center">
+                {/* vaul centres a 44 px hit area on the handle: give the handle a real size (it was 0 px tall, so the
+                    bar sat above the sheet's edge) and let the button fill that hit area */}
+                <Drawer.Handle preventCycle className="!bg-transparent !h-5 !w-[92px] !opacity-100 mb-1 self-center">
                   <button
                     type="button"
                     aria-label={isExpanded ? t.collapseSteps : t.expandSteps}
                     aria-expanded={isExpanded}
                     onClick={toggleSheet}
-                    className="flex border-0 bg-transparent px-7 py-2"
+                    className="flex h-full w-full items-center justify-center border-0 bg-transparent p-0"
                   >
                     <span className="h-1 w-9 bg-paper" aria-hidden="true" />
                   </button>
                 </Drawer.Handle>
 
                 <Drawer.Title asChild>
-                  <AppText as="h2" variant="cardHeading">
+                  <AppText as="h2" variant="title">
                     {t.routeToStand(stand)}
                   </AppText>
                 </Drawer.Title>
 
                 <Drawer.Description asChild>
-                  <AppText as="p" variant="small" color={colors.textSoft} className="mt-1">
+                  <AppText as="p" variant="body" color={colors.textSoft} className="mt-0.5">
                     {t.fromInstallation}
                   </AppText>
                 </Drawer.Description>
@@ -344,15 +387,18 @@ export function StandFinderPage() {
                   }`}
                   aria-hidden={!isExpanded}
                 >
-                  <div className="flex flex-col gap-3">
+                  {/* grow, never shrink: with nothing below, the steps spread over the open sheet instead of
+                      bunching at the top; with "More at stand" below, the content overflows and they keep gap-3 */}
+                  <div className="flex flex-[1_0_auto] flex-col justify-evenly gap-3">
                     {steps.map((s, i) => (
-                      <div key={i} className="flex items-center gap-3">
-                        <div className="flex h-[24px] w-[24px] shrink-0 items-center justify-center bg-paper">
-                          <AppText variant="tag" color={colors.ink}>
+                      <div key={i} className="flex items-center gap-3.5">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center bg-paper">
+                          <AppText variant="bodyStrong" color={colors.ink} style={{ fontWeight: 700 }}>
                             {i + 1}
                           </AppText>
                         </div>
-                        <AppText as="p" variant="small" color={colors.textSoft} className="flex-1">
+                        {/* regular, not light: light 300 next to the bold route words read as two different fonts */}
+                        <AppText as="p" variant="bodyLg" className="flex-1" style={{ fontWeight: 400, lineHeight: '21px' }}>
                           {s}
                         </AppText>
                       </div>
