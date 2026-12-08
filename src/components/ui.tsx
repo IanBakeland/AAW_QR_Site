@@ -340,3 +340,27 @@ export function BrandHeader({
     </div>
   );
 }
+
+/** The small ↗ at the end: "this goes somewhere", the cue that makes it read as a button. */
+export function GoArrow() {
+  return (
+    <svg width={11} height={11} viewBox="0 0 11 11" aria-hidden="true" className="block">
+      <path d="M1.5 9.5l8-8M3.5 1.5h6v6" stroke={colors.text} strokeWidth={1.8} fill="none" />
+    </svg>
+  );
+}
+
+export function MapPinGlyph() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">
+      <path
+        d="M9 16.5s-5.25-5-5.25-9a5.25 5.25 0 0 1 10.5 0c0 4-5.25 9-5.25 9z"
+        stroke={colors.text}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <circle cx={9} cy={7.5} r={1.9} fill={colors.text} />
+    </svg>
+  );
+}
