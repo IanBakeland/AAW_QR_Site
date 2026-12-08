@@ -2,10 +2,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createContext, type CSSProperties, useContext, useEffect, useRef, useState } from 'react';
 
 import { type Lang, UI_COPY } from '@/data';
+import { here } from '@/state/qr-link';
 import { WALL_PLACES, type WallStatus } from '@/state/wall-link';
 import { colors, type } from '@/theme';
 
-import { WallIntro } from './wall-intro';
+import { portalPoint, WallIntro } from './wall-intro';
 
 /**
  * Everything that tells a visitor their phone is linked to the touch wall, in one visual language:
@@ -65,14 +66,20 @@ export function statusSentence(status: WallStatus, lang: Lang) {
 /**
  * The wall as an 8 : 5 card, `width` px wide; the pick is a small card at its real place: accent
  * once a wall has it, white when only sent. Sending: it glides in from below (the phone).
+ * At the LED portal (qr-link.ts `here`) the card is the portal's opening with its far opening inside,
+ * and the pick sits on its left or right wall, as in the demonstration (portalPoint()).
  * Colours follow `currentColor`.
  */
 export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: number }) {
   const reduced = useReducedMotion();
   const dim = status.phase === 'offline' || status.walls === 0;
   const [u, v] = WALL_PLACES[status.place ?? 2];
-  const x = 0.5 + u * 15 - 1.6;
-  const y = 0.5 + (1 - v) * 9 - 1.3;
+  const portal = here === 'portal';
+  // the pick's centre on the card (or on the portal's walls); the pick is 3.2 × 2.6, smaller in the portal
+  const [cx, cy] = portal ? portalPoint(u, v, 8, 5, 7.5, 4.5) : [0.5 + u * 15, 0.5 + (1 - v) * 9];
+  const [pw, ph] = portal ? [2.2, 2] : [3.2, 2.6];
+  const x = cx - pw / 2;
+  const y = cy - ph / 2;
   const shown = status.phase === 'placed' && status.walls !== 0;
   return (
     <svg width={width} height={(width * 5) / 8} viewBox="0 0 16 10" aria-hidden="true" className="shrink-0 overflow-visible">
@@ -87,11 +94,21 @@ export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: 
         strokeDasharray={status.phase === 'waiting' ? '1.5 1.2' : undefined}
         opacity={dim ? 0.45 : 1}
       />
+      {portal ? (
+        // the far opening and the walls' edges (portalPoint's PORTAL_BACK: 0.45)
+        <path
+          d="M4.625 3.0h6.75v4h-6.75z M0.5 0.5L4.625 3.0 M15.5 0.5L11.375 3.0 M15.5 9.5L11.375 7.0 M0.5 9.5L4.625 7.0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={0.8}
+          opacity={dim ? 0.3 : 0.6}
+        />
+      ) : null}
       {status.phase === 'sending' ? (
         <motion.rect
           x={x}
-          width={3.2}
-          height={2.6}
+          width={pw}
+          height={ph}
           fill="currentColor"
           initial={{ y: 11, opacity: 0 }}
           animate={reduced ? { y, opacity: 0.6 } : { y: [11, y], opacity: [0, 0.8] }}
@@ -102,8 +119,8 @@ export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: 
           key={status.place}
           x={x}
           y={y}
-          width={3.2}
-          height={2.6}
+          width={pw}
+          height={ph}
           fill={live(status) ? colors.accent : 'currentColor'}
           initial={{ opacity: reduced ? 1 : 0 }}
           animate={{ opacity: 1, transition: { duration: 0.35 } }}

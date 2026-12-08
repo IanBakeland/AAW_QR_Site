@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { here } from '@/state/qr-link';
 import { WALL_PLACES } from '@/state/wall-link';
 import { colors } from '@/theme';
 
@@ -16,6 +17,8 @@ import { buildFormation, clearFrame, dot, type Library, loadLibrary, photoColor,
  *
  * A demonstration, not a live preview: the site never sees the wall's image. WallInfo passes the
  * visitor's real pick and place, so the drawing matches what they did; the welcome shows a demo pick.
+ * Opened from the LED portal's QR code (qr-link.ts `here`), the particles fly into the portal instead:
+ * a tunnel seen straight into its opening, the pick forming on its left or right LED wall (portalPoint()).
  */
 
 const W = 300; // design space, CSS px; the canvas scales it to its width
@@ -41,9 +44,48 @@ const RV = 0.32;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
 
-/** (u, v) on the wall (u left → right, v bottom → top) → design px. */
+/** How big the portal's far opening looks next to its near one (its depth in perspective). */
+const PORTAL_BACK = 0.45;
+
+/**
+ * A point on the LED portal's walls, drawn as a tunnel seen straight into its opening. (u, v) is a point
+ * of the wall image, which the portal splits like TouchWall's src/portal/model.js: the left half on the
+ * left wall from the front (where the visitor stands) to the back, the right half on the right wall from
+ * the back to the front. The opening has its centre at (cx, cy) and half size (hw, hh).
+ * Also draws the header's portal icon (wall-status.tsx).
+ */
+export function portalPoint(u: number, v: number, cx: number, cy: number, hw: number, hh: number): [number, number] {
+  const left = u < 0.5;
+  const depth = left ? u * 2 : (1 - u) * 2; // 0 at the front, 1 at the back
+  const scale = 1 / (1 + depth * (1 / PORTAL_BACK - 1)); // perspective: how big that depth looks
+  return [cx + (left ? -hw : hw) * scale, cy + (1 - 2 * v) * hh * scale];
+}
+
+// the portal's opening in design px: 3 m wide, 2.5 m high, beside the phone like the wall
+const PORTAL = { cx: 195, cy: 95, hw: 83, hh: 69 };
+
+/** (u, v) on the wall image (u left → right, v bottom → top) → design px: on the wall, or in the portal. */
 function onWall(u: number, v: number): [number, number] {
+  if (here === 'portal') return portalPoint(u, v, PORTAL.cx, PORTAL.cy, PORTAL.hw, PORTAL.hh);
   return [WALL.x + u * WALL.w, WALL_Y + (1 - v) * WALL.h - u * WALL.w * SKEW];
+}
+
+/** The portal as lines: the white light line round its opening, the far opening, and the walls' edges. */
+function portalLines(ctx: CanvasRenderingContext2D) {
+  const { cx, cy, hw, hh } = PORTAL;
+  const corners = (s: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [cx + x * hw * s, cy + y * hh * s]);
+  const near = corners(1);
+  const far = corners(PORTAL_BACK);
+  ctx.strokeRect(near[0][0], near[0][1], 2 * hw, 2 * hh);
+  ctx.globalAlpha = 0.45;
+  ctx.strokeRect(far[0][0], far[0][1], 2 * hw * PORTAL_BACK, 2 * hh * PORTAL_BACK);
+  ctx.beginPath();
+  near.forEach(([x, y], i) => {
+    ctx.moveTo(x, y);
+    ctx.lineTo(far[i][0], far[i][1]);
+  });
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 export function stageAt(t: number): 0 | 1 | 2 {
@@ -102,16 +144,19 @@ function buildScene(lib: Library, ids: string[] | undefined, place: number): Sce
   return s;
 }
 
-/** Outlines over the particles: the wall plane, the phone, and the selection frame. */
+/** Outlines over the particles: the wall plane (or the portal), the phone, and the selection frame. */
 function strokes(ctx: CanvasRenderingContext2D, k: number, t: number) {
   ctx.save();
   ctx.scale(k, k);
   ctx.lineWidth = 1.1;
   ctx.strokeStyle = colors.paper;
-  ctx.beginPath();
-  [onWall(0, 0), onWall(1, 0), onWall(1, 1), onWall(0, 1)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
-  ctx.stroke();
+  if (here === 'portal') portalLines(ctx);
+  else {
+    ctx.beginPath();
+    [onWall(0, 0), onWall(1, 0), onWall(1, 1), onWall(0, 1)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.stroke();
+  }
   ctx.beginPath();
   ctx.roundRect(PHONE.x, PHONE.y, PHONE.w, PHONE.h, 6);
   ctx.stroke();
@@ -156,13 +201,16 @@ function draw(ctx: CanvasRenderingContext2D, img: ImageData, k: number, s: Scene
 
 export function WallIntro({
   ids,
-  place = 2,
+  place = here === 'portal' ? 0 : 2,
   onStage,
   replayLabel,
 }: {
   /** innovations whose photo colours the pick (the visitor's own pick in WallInfo) */
   ids?: string[];
-  /** the place on the wall (0..5, WALL_PLACES); the welcome uses the centre */
+  /**
+   * the place on the wall (0..5, WALL_PLACES); the welcome uses the centre, or in the portal the left wall
+   * halfway in (the centre lies at the far end of both walls there, too small to read)
+   */
   place?: number;
   onStage?: (stage: 0 | 1 | 2) => void;
   replayLabel: string;
