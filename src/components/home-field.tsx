@@ -42,6 +42,8 @@ export type HomePulse = { key: number; x: number; y: number; ids: string[] } | n
 const DESIGN_W = 440;
 
 const PARTICLES = 24000;
+const HOME_SATURATION = 1.45; // Home's colour lift over the graded photo colours (1 = as on the wall)
+const HOME_NEUTRAL_ALPHA = 0.3; // how visible a white / grey / brown particle stays on Home (1 = as coloured ones)
 const MIN_PARTICLES = 9000;
 const FRAME_BUDGET = 12; // ms of simulation + drawing per frame before the count steps down
 /** Forms in Figma frame px: lane (x), size and shape; they rise through the frame (makeForms). */
@@ -284,9 +286,22 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
     const F = useZone ? formsZone[own] : f;
     const next = mix(wipe, rnd(i, 30), 0.12) < F.blendB;
     photoColor(lib, next ? F.pidB : F.pid, mirror(0.5 + gx / (2 * PHOTO_SPAN)), mirror(0.5 - gy / (2 * PHOTO_SPAN)), tmp);
-    let r = tmp[0];
-    let gC = tmp[1];
-    let b = tmp[2];
+    // Home only: the photo colours pushed away from grey, so the site feels colourful (browns turn warm
+    // orange, greys stay grey); the wall itself keeps the plain grade
+    const lum = 0.2126 * tmp[0] + 0.7152 * tmp[1] + 0.0722 * tmp[2];
+    let r = Math.min(1, Math.max(0, mix(lum, tmp[0], HOME_SATURATION)));
+    let gC = Math.min(1, Math.max(0, mix(lum, tmp[1], HOME_SATURATION)));
+    let b = Math.min(1, Math.max(0, mix(lum, tmp[2], HOME_SATURATION)));
+    // ...and the neutral particles (white, grey, dark brown) fade back, so the coloured ones carry the cloud
+    // while every form keeps its shape
+    {
+      const mx = Math.max(r, gC, b);
+      const d = mx - Math.min(r, gC, b);
+      let vivid = mx > 0 ? smoothstep(0.12, 0.4, d / mx) * smoothstep(0.15, 0.4, mx) : 0;
+      // orange-brown hue (r ≥ g ≥ b, g about half of r) that is not light: brown, not orange
+      if (r >= gC && gC >= b && d > 0 && (gC - b) / d > 0.25 && (gC - b) / d < 0.85 && mx < 0.62) vivid *= 0.35;
+      alpha *= mix(HOME_NEUTRAL_ALPHA, 1, vivid);
+    }
 
     // organic warp + shimmer + a per-particle wobble (in place of the fine turbulence layer)
     x += g.warpX.at((x / S) * 0.55, (y / S) * 0.55) * WARP * S;

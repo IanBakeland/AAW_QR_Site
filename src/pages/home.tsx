@@ -1,6 +1,6 @@
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { HomeField, type HomePulse } from '@/components/home-field';
 import { HomeWelcome, shouldWelcome } from '@/components/home-welcome';
@@ -96,6 +96,30 @@ export function HomePage() {
     setWelcome(false);
   };
 
+  // Scrolling down IS going on: Home is one fixed screen (phones block native scroll for the edge-to-edge
+  // layout), so a swipe up, a wheel or trackpad scroll down, or ↓ / PageDown / Space opens all
+  // innovations, like the »»» does. The list slides up from below, so it feels like scrolling on.
+  const navigate = useNavigate();
+  const going = useRef(false);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const wheel = useRef({ sum: 0, at: 0 }); // trackpads send many small steps: add them up
+  const goDown = () => {
+    if (welcome || going.current) return;
+    going.current = true;
+    tap();
+    navigate('/materials');
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!['ArrowDown', 'PageDown', ' '].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, button, [contenteditable]')) return;
+      e.preventDefault();
+      goDown();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   // Testing on a laptop: B shows the welcome again (phones have no keyboard, visitors never see it).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -179,7 +203,26 @@ export function HomePage() {
       ref={stageRef}
       className="edge-stage relative h-full w-full overflow-hidden bg-bg select-none"
       // the lean freezes under a finger; iOS asks for the motion sensor on a tap beside the tags
-      onPointerDown={() => holdTilt(true)}
+      onPointerDown={(e) => {
+        holdTilt(true);
+        if (e.pointerType !== 'mouse') swipe.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={(e) => {
+        const from = swipe.current;
+        swipe.current = null;
+        if (!from) return;
+        const dx = e.clientX - from.x;
+        const dy = e.clientY - from.y;
+        if (dy < -50 && Math.abs(dy) > Math.abs(dx) * 1.5) goDown(); // a clear swipe up
+      }}
+      onPointerCancel={() => (swipe.current = null)}
+      onWheel={(e) => {
+        const w = wheel.current;
+        if (e.timeStamp - w.at > 250) w.sum = 0;
+        w.at = e.timeStamp;
+        w.sum += e.deltaY;
+        if (w.sum > 60) goDown();
+      }}
       onClick={(e) => {
         if (!(e.target as Element).closest('a')) askTiltPermission();
       }}
@@ -192,7 +235,7 @@ export function HomePage() {
           >
             A@W
           </h1>
-          <div className={`absolute ${reveal}`} inert={welcome} style={{ right: 16, top: 52 * sy + (46 * k - 44) / 2, color: colors.text }}>
+          <div className={`absolute ${reveal}`} inert={welcome} style={{ right: 76, top: 52 * sy + (46 * k - 44) / 2, translate: '50% 0', color: colors.text }}>
             <WallIndicator />
           </div>
           <p
@@ -222,7 +265,7 @@ export function HomePage() {
                     if (e.pointerType === 'mouse') pulseAt(sub, e.currentTarget);
                   }}
                   aria-label={`${sub}, ${COPY.innovationsCount(subCounts[sub] ?? 0)}`}
-                  className="group absolute flex items-center justify-center bg-paper no-underline transition-colors duration-75 hover:bg-accent active:bg-accent"
+                  className="group absolute flex items-center justify-center bg-paper no-underline transition-colors duration-100 after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-[''] hover:bg-accent active:bg-accent" // after: 34 → 44 px to tap
                   style={{ left: x * sx, top: y * sy, minWidth: w * k, height: TAG_H * k, paddingInline: 10 * k }}
                 >
                   <span
@@ -247,7 +290,7 @@ export function HomePage() {
               className="absolute left-1/2 flex -translate-x-1/2 items-center justify-center p-3 no-underline transition-opacity duration-100 hover:opacity-80 active:opacity-60"
               style={{ top: 870 * sy - 12 }}
             >
-              <svg width={30.8 * k} height={46.3 * k} viewBox="0 0 30.8 46.3" fill="none" aria-hidden="true">
+              <svg className="scroll-cue overflow-visible" width={30.8 * k} height={46.3 * k} viewBox="0 0 30.8 46.3" fill="none" aria-hidden="true">
                 {[0, 13, 26].map((dy) => (
                   <path key={dy} d={`M1.14 ${0.97 + dy}L15.64 ${17.97 + dy}L29.64 ${0.97 + dy}`} stroke={colors.paper} strokeWidth={3} />
                 ))}

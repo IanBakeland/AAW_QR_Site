@@ -119,7 +119,11 @@ export const mirror = (u: number) => 1 - Math.abs(1 - (((u % 2) + 2) % 2));
 // photo library: graded 8 × 8 colour grids, one Float32Array slice per photo
 // ---------------------------------------------------------------------------
 
-/** all = every photo in innovation order; vivid = the more colourful half (by mean chroma), same order. */
+/**
+ * all = every photo in innovation order; vivid = the photos with real bright colour (VIVID), same order.
+ * The library is mostly neutral materials (white, grey, wood): mean chroma ranked browns and beiges high,
+ * so the colourful photos are picked by their share of bright, saturated, non-brown cells instead.
+ */
 export type Library = { grid: Float32Array; index: Map<string, number>; all: number[]; vivid: number[] };
 
 export function gradeInto(out: Float32Array, o: number, r0: number, g0: number, b0: number) {
@@ -139,6 +143,31 @@ export function gradeInto(out: Float32Array, o: number, r0: number, g0: number, 
   out[o] = curve(r);
   out[o + 1] = curve(g);
   out[o + 2] = curve(b);
+}
+
+/**
+ * What counts as a bright colour in a photo's 8 × 8 grid (graded values): saturated (HSV s), not dark, and
+ * not brown (orange hues that are not light). minShare: a photo needs this share of such cells (5 % = 3 of
+ * 64, in 23 of the 214 photos of the current export); minPhotos: fewer bright photos than this → fallback.
+ */
+const VIVID = { sat: 0.45, value: 0.35, brownHue: [15, 50], brownValue: 0.75, minShare: 0.05, minPhotos: 12 };
+
+function vividShare(grid: Float32Array, p: number) {
+  let n = 0;
+  for (let c = 0; c < 64; c++) {
+    const o = p * 192 + c * 3;
+    const r = grid[o];
+    const g = grid[o + 1];
+    const b = grid[o + 2];
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    if (!d || d / mx < VIVID.sat || mx < VIVID.value) continue;
+    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    if (h >= VIVID.brownHue[0] && h <= VIVID.brownHue[1] && mx < VIVID.brownValue) continue;
+    n++;
+  }
+  return n / 64;
 }
 
 let libraryPromise: Promise<Library> | null = null;
@@ -165,7 +194,10 @@ export const loadLibrary = () =>
     });
     const median = [...chroma].sort((a, b) => a - b)[Math.floor(chroma.length / 2)];
     const all = ids.map((_, p) => p);
-    return { grid, index: new Map(ids.map((id, p) => [id, p])), all, vivid: all.filter((p) => chroma[p] >= median) };
+    const bright = all.filter((p) => vividShare(grid, p) >= VIVID.minShare);
+    // a library without enough bright photos keeps the old rule (the more colourful half), never an empty pool
+    const vivid = bright.length >= VIVID.minPhotos ? bright : all.filter((p) => chroma[p] >= median);
+    return { grid, index: new Map(ids.map((id, p) => [id, p])), all, vivid };
   }));
 
 /** Bilinear colour of photo p at (u, v), v = 0 at the top. Writes into out[0..2]. */

@@ -70,37 +70,52 @@ export function HomeWelcome({ k, top, onStart }: { k: number; top: number; onSta
       initial={{ opacity: 0, y: reduced ? 0 : 14 }}
       animate={{ opacity: 1, y: 0, transition: { duration: reduced ? 0 : 0.6, delay: reduced ? 0 : 0.25, ease: [0.32, 0.72, 0, 1] } }}
       exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.3 } }}
+      // fills the screen under the header: demo on top, the text in the middle of what is left, the button
+      // at the bottom where the thumb is (above the home indicator)
       className="absolute left-1/2 flex -translate-x-1/2 flex-col items-center text-center"
-      style={{ top, width: 330 * k }}
+      style={{ top, bottom: `calc(var(--safe-bottom) + ${Math.round(24 * k)}px)`, width: 330 * k }}
     >
-      <div style={{ width: 300 * k, marginBottom: 26 * k }}>
+      <div className="welcome-demo" style={{ width: 300 * k }}>
         <WallDemo lang="en" scale={Math.max(k, 0.85)} />
       </div>
-      <p className="m-0" style={{ ...type.label, color: colors.muted, fontSize: fs(12), lineHeight: fs(15) }}>
-        {COPY.welcomeLabel}
-      </p>
-      <h2
-        id="welcome-title"
-        className="m-0"
-        style={{ ...type.display, color: colors.text, textShadow: shadow, textWrap: 'balance', marginTop: 10 * k, fontSize: fs(34), lineHeight: fs(37) }}
+
+      {/* a soft dark halo instead of a box: the particles stay visible around the text, not through it */}
+      <div
+        className="my-auto flex flex-col items-center"
+        style={{
+          paddingBlock: 22 * k,
+          paddingInline: 8 * k,
+          background: 'radial-gradient(closest-side, rgba(10,10,12,0.78), rgba(10,10,12,0.5) 60%, transparent)',
+        }}
       >
-        {COPY.welcomeTitle}
-      </h2>
-      <p
-        id="welcome-body"
-        className="m-0"
-        style={{ ...type.homeIntro, fontWeight: 400, color: colors.textSoft, textShadow: shadow, marginTop: 12 * k, fontSize: fs(16), lineHeight: fs(22) }}
-      >
-        {COPY.welcomeBody}
-      </p>
+        <p className="m-0 flex items-center" style={{ ...type.label, color: colors.muted, fontSize: fs(12), lineHeight: fs(15), gap: 8 * k }}>
+          <span aria-hidden="true" className="block bg-accent" style={{ width: 6 * k, height: 6 * k }} />
+          {COPY.welcomeLabel}
+        </p>
+        <h2
+          id="welcome-title"
+          className="m-0"
+          style={{ ...type.display, color: colors.text, textShadow: shadow, textWrap: 'balance', marginTop: 14 * k, fontSize: fs(36), lineHeight: fs(38) }}
+        >
+          {COPY.welcomeTitle}
+        </h2>
+        <p
+          id="welcome-body"
+          className="m-0"
+          style={{ ...type.homeIntro, fontWeight: 400, color: colors.textSoft, textShadow: shadow, textWrap: 'pretty', marginTop: 14 * k, fontSize: fs(16), lineHeight: fs(23), maxWidth: 300 * k }}
+        >
+          {COPY.welcomeBody}
+        </p>
+      </div>
+
       <button
         type="button"
         onClick={() => {
           markWelcomed();
           onStart();
         }}
-        className="flex items-center justify-center border-0 bg-paper transition-colors duration-75 select-none active:bg-accent [&:active>span]:text-paper"
-        style={{ marginTop: 28 * k, height: Math.max(52 * k, 44), gap: 18 * k, paddingInline: 22 * k }}
+        className="flex w-full shrink-0 items-center justify-between border-0 bg-paper transition-[background-color,scale] duration-100 select-none active:scale-[0.98] active:bg-accent [&:active>span]:text-paper"
+        style={{ height: Math.max(56 * k, 48), paddingInline: 22 * k }}
       >
         <span className="text-ink" style={{ ...type.cardHeading, fontSize: fs(16), lineHeight: fs(18) }}>
           {COPY.welcomeStart}
