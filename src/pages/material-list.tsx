@@ -8,7 +8,7 @@ import { type FieldFilter, WallField } from '@/components/wall-field';
 import { categories, categoryOfSub, innovations, localizedCategory, localizedSub, subcategoriesOf, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { wallConnected } from '@/state/wall-link';
-import { colors, space } from '@/theme';
+import { colors, motionTokens, space } from '@/theme';
 
 // The «« / A@W bar: at rest its row sits BAR_TOP from the top (clear of a notch); stuck, BAR px stay
 // in view: 10 px above the 46 px row.
@@ -91,13 +91,22 @@ export function MaterialListPage() {
   }, [cat, sub, lang]);
 
   // The bar shrinks over the distance it scrolls before it sticks (its top margin, BAR_REST - BAR).
+  // Once per frame, reading layout before writing: iOS fires scroll events faster than it paints, and
+  // reading offsetHeight right after the previous write forced a style recalculation on every event.
   const barRef = useRef<HTMLDivElement | null>(null);
+  const scrollFrame = useRef(0);
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
-    const bar = barRef.current;
-    if (!bar) return;
-    const p = Math.min(1, e.currentTarget.scrollTop / Math.max(1, bar.offsetHeight - BAR));
-    bar.style.setProperty('--brand-shrink', p.toFixed(3));
+    const scroller = e.currentTarget;
+    if (scrollFrame.current) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = 0;
+      const bar = barRef.current;
+      if (!bar) return;
+      const p = Math.min(1, scroller.scrollTop / Math.max(1, bar.offsetHeight - BAR)).toFixed(3);
+      if (bar.style.getPropertyValue('--brand-shrink') !== p) bar.style.setProperty('--brand-shrink', p);
+    });
   };
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
 
   // the picked filters sit right after "All": bring the line back to its start when they change
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -136,9 +145,15 @@ export function MaterialListPage() {
               <AppText as="h1" variant="hero" className="relative mt-[76px] px-3">
                 {t.innovationsHeading}
               </AppText>
-              {/* one hint, once, where the picking starts (not on every card) */}
+              {/* one hint, once, where the picking starts (not on every card); full white, medium weight and
+                  a soft shadow, because it sits on the drifting particles (thin muted type was unreadable) */}
               {wallConnected && (
-                <AppText as="p" variant="small" color={colors.muted} className="relative mt-1 px-3 pb-1">
+                <AppText
+                  as="p"
+                  variant="bodyStrong"
+                  className="relative mt-1.5 px-3 pb-1"
+                  style={{ textShadow: '0 1px 8px rgba(10,10,12,0.9)' }}
+                >
                   {t.wallHint}
                 </AppText>
               )}
@@ -158,7 +173,7 @@ export function MaterialListPage() {
             >
               <Chip label={t.allFilter} selected={!cat} onClick={() => pickCat()} />
               {chips.map((c) => (
-                <motion.div key={c.id} layout="position" transition={{ type: 'spring', stiffness: 520, damping: 42 }} className="shrink-0">
+                <motion.div key={c.id} layout="position" transition={motionTokens.snappy} className="shrink-0">
                   <Chip label={c.label} selected={c.selected} onClick={c.pick} />
                 </motion.div>
               ))}

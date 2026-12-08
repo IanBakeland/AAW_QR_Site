@@ -44,6 +44,10 @@ export const mapColors = {
   targetLeft: '#005A90', // accent, shaded for the extruded sides
   targetRight: '#00466F',
   carpet: 'rgba(255,255,255,0.10)',
+  // the green zones of the floor plan: low planters in a muted green, the plan's only colour besides the target
+  greenTop: '#4F8A5B',
+  greenLeft: '#3C6B46',
+  greenRight: '#2E5236',
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 } as const;
@@ -90,3 +94,21 @@ export type TypeVariant = keyof typeof type;
 
 /** Hit target minimum (Apple HIG / mobile touch guidelines). */
 export const touch = 44;
+
+/**
+ * Motion: one set of timings for the whole site (DESIGN.md, Motion). Seconds, for motion/react; the CSS side
+ * uses Tailwind's duration-100 / 150 / 200 / 300 and `ease-ios` (index.css) with the same values.
+ * - tap: press feedback (opacity / scale on :active), short enough never to feel like lag
+ * - ui: small state changes (a switch, a crossfade, a colour)
+ * - panel: screens and sheets
+ */
+export const motionTokens = {
+  ease: [0.32, 0.72, 0, 1] as [number, number, number, number], // iOS sheet / navigation curve
+  tap: 0.1,
+  ui: 0.2,
+  panel: 0.26,
+  /** a selection indicator that follows the finger: fast, no overshoot */
+  snappy: { type: 'spring', stiffness: 520, damping: 40 } as const,
+  /** something large settling into place (the map under the sheet) */
+  settle: { type: 'spring', stiffness: 320, damping: 34 } as const,
+} as const;

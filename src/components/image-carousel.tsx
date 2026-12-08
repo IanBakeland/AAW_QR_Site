@@ -156,7 +156,7 @@ export function ImageCarousel({ images, title, height, lang, dotsBottom = 12, on
                 aria-label={t.goToPhoto(i + 1)}
                 aria-current={isCurrent ? 'true' : undefined}
                 onClick={() => goToSlide(i)}
-                className="inline-flex min-h-[24px] min-w-[18px] items-center justify-center border-0 bg-transparent p-1"
+                className="relative inline-flex min-h-[24px] min-w-[18px] items-center justify-center border-0 bg-transparent p-1 after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']" // 44 px to tap, same spacing
               >
                 <span
                   className="block rotate-45 transition-all duration-150"

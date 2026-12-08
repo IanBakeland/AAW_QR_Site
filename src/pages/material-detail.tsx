@@ -164,16 +164,15 @@ function MaterialDetailView({ item }: { item: Innovation }) {
           </AppText>
 
           {/* The exhibitor's own Scan & Pin page on A@W's site (one link per exhibitor in the export).
-              Built like "Find at": accent block, white bar; the box-with-arrow glyph says it leaves the app. */}
+              An accent block like Find on map; the box-with-arrow glyph says it leaves the app, and it opens in a new tab. */}
           <a
             href={item.pinUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => tap()}
             aria-label={t.scanPinAria(item.exhibitor)}
-            className="mt-[23px] flex min-h-[60px] w-full items-stretch gap-3 bg-accent py-2.5 pr-3.5 pl-3 no-underline transition-opacity duration-100 hover:opacity-92 active:opacity-70 select-none"
+            className="mt-[23px] flex min-h-[60px] w-full items-stretch gap-3 bg-accent py-2.5 pr-3.5 pl-4 no-underline transition-[opacity,scale] duration-100 hover:opacity-92 active:scale-[0.98] active:opacity-80 select-none"
           >
-            <span aria-hidden="true" className="w-0.5 shrink-0 bg-paper" />
             <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px]">
               <AppText variant="bodyLg" style={{ fontWeight: 700 }}>
                 {t.scanPin}

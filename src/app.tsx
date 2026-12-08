@@ -6,6 +6,7 @@ import { HomePage } from '@/pages/home';
 import { MaterialDetailPage } from '@/pages/material-detail';
 import { MaterialListPage } from '@/pages/material-list';
 import { AppStateProvider } from '@/state/app-state';
+import { motionTokens } from '@/theme';
 
 // Lazy-load Stand Finder so its map, gesture, and drawer dependencies stay out of the initial QR-scan bundle.
 // React.lazy expects a default export, so we adapt the named StandFinderPage export here.
@@ -26,7 +27,7 @@ function routeDepth(pathname: string): number {
  * - Material List (1) ↔ Detail (2) ↔ Stand Finder (3): horizontal push/pop transition
  * - Same-depth swaps (Previous / Next on Detail): subtle cross-fade
  */
-const EASE_IOS: [number, number, number, number] = [0.32, 0.72, 0, 1];
+const EASE_IOS = motionTokens.ease;
 
 type TransitionKind = 'slide-up' | 'slide-down' | 'push' | 'pop' | 'fade' | 'none';
 
@@ -113,7 +114,7 @@ function AnimatedRoutes() {
         transition={
           kind === 'none'
             ? { duration: 0 }
-            : { duration: kind === 'fade' ? 0.16 : 0.26, ease: EASE_IOS }
+            : { duration: kind === 'fade' ? motionTokens.ui : motionTokens.panel, ease: EASE_IOS }
         }
         className="absolute inset-0 h-full w-full bg-bg will-change-transform"
       >
