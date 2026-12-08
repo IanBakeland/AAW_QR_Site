@@ -66,8 +66,8 @@ export function statusSentence(status: WallStatus, lang: Lang) {
 /**
  * The wall as an 8 : 5 card, `width` px wide; the pick is a small card at its real place: accent
  * once a wall has it, white when only sent. Sending: it glides in from below (the phone).
- * At the LED portal (qr-link.ts `here`) the card is the portal's opening with its far opening inside,
- * and the pick sits on its left or right wall, as in the demonstration (portalPoint()).
+ * At the LED portal (qr-link.ts `here`) the card is the portal without its roof: its two LED walls in
+ * perspective and the floor between them; the pick sits on its wall, as in the demonstration (portalPoint()).
  * Colours follow `currentColor`.
  */
 export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: number }) {
@@ -83,27 +83,33 @@ export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: 
   const shown = status.phase === 'placed' && status.walls !== 0;
   return (
     <svg width={width} height={(width * 5) / 8} viewBox="0 0 16 10" aria-hidden="true" className="shrink-0 overflow-visible">
-      <rect
-        x={0.5}
-        y={0.5}
-        width={15}
-        height={9}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.4}
-        strokeDasharray={status.phase === 'waiting' ? '1.5 1.2' : undefined}
-        opacity={dim ? 0.45 : 1}
-      />
       {portal ? (
-        // the far opening and the walls' edges (portalPoint's PORTAL_BACK: 0.45)
-        <path
-          d="M4.625 3.0h6.75v4h-6.75z M0.5 0.5L4.625 3.0 M15.5 0.5L11.375 3.0 M15.5 9.5L11.375 7.0 M0.5 9.5L4.625 7.0"
+        <>
+          {/* the portal without its roof: its two LED walls (portalPoint's PORTAL_BACK: 0.45), then the floor */}
+          <path
+            d="M0.5 0.5L4.625 3L4.625 7L0.5 9.5Z M15.5 0.5L11.375 3L11.375 7L15.5 9.5Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.4}
+            strokeLinejoin="round"
+            strokeDasharray={status.phase === 'waiting' ? '1.5 1.2' : undefined}
+            opacity={dim ? 0.45 : 1}
+          />
+          <path d="M0.5 9.5H15.5 M4.625 7H11.375" stroke="currentColor" strokeWidth={0.8} opacity={dim ? 0.3 : 0.6} />
+        </>
+      ) : (
+        <rect
+          x={0.5}
+          y={0.5}
+          width={15}
+          height={9}
           fill="none"
           stroke="currentColor"
-          strokeWidth={0.8}
-          opacity={dim ? 0.3 : 0.6}
+          strokeWidth={1.4}
+          strokeDasharray={status.phase === 'waiting' ? '1.5 1.2' : undefined}
+          opacity={dim ? 0.45 : 1}
         />
-      ) : null}
+      )}
       {status.phase === 'sending' ? (
         <motion.rect
           x={x}

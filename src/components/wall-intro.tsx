@@ -18,7 +18,7 @@ import { buildFormation, clearFrame, dot, type Library, loadLibrary, photoColor,
  * A demonstration, not a live preview: the site never sees the wall's image. WallInfo passes the
  * visitor's real pick and place, so the drawing matches what they did; the welcome shows a demo pick.
  * Opened from the LED portal's QR code (qr-link.ts `here`), the particles fly into the portal instead:
- * a tunnel seen straight into its opening, the pick forming on its left or right LED wall (portalPoint()).
+ * its two LED walls and floor seen straight into the opening, the pick forming on its left or right wall (portalPoint()).
  */
 
 const W = 300; // design space, CSS px; the canvas scales it to its width
@@ -70,20 +70,26 @@ function onWall(u: number, v: number): [number, number] {
   return [WALL.x + u * WALL.w, WALL_Y + (1 - v) * WALL.h - u * WALL.w * SKEW];
 }
 
-/** The portal as lines: the white light line round its opening, the far opening, and the walls' edges. */
+/**
+ * The portal as lines, without its roof (with it, the tunnel reads as a box you look into from either
+ * side): its two LED walls in perspective, and the floor between them, fainter.
+ */
 function portalLines(ctx: CanvasRenderingContext2D) {
   const { cx, cy, hw, hh } = PORTAL;
-  const corners = (s: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [cx + x * hw * s, cy + y * hh * s]);
-  const near = corners(1);
-  const far = corners(PORTAL_BACK);
-  ctx.strokeRect(near[0][0], near[0][1], 2 * hw, 2 * hh);
+  const point = (side: number, y: number, s: number): [number, number] => [cx + side * hw * s, cy + y * hh * s];
+  for (const side of [-1, 1]) {
+    const wall = [point(side, -1, 1), point(side, -1, PORTAL_BACK), point(side, 1, PORTAL_BACK), point(side, 1, 1)];
+    ctx.beginPath();
+    wall.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.stroke();
+  }
   ctx.globalAlpha = 0.45;
-  ctx.strokeRect(far[0][0], far[0][1], 2 * hw * PORTAL_BACK, 2 * hh * PORTAL_BACK);
   ctx.beginPath();
-  near.forEach(([x, y], i) => {
-    ctx.moveTo(x, y);
-    ctx.lineTo(far[i][0], far[i][1]);
-  });
+  for (const s of [1, PORTAL_BACK]) {
+    ctx.moveTo(...point(-1, 1, s));
+    ctx.lineTo(...point(1, 1, s));
+  }
   ctx.stroke();
   ctx.globalAlpha = 1;
 }
