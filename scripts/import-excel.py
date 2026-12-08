@@ -84,7 +84,9 @@ def main() -> None:
         existing_by_key = {}
         if dest.is_file():
             for item in json.loads(dest.read_text(encoding="utf-8")):
-                existing_by_key[(item.get("exhibitor", ""), item.get("title", {}).get("en", ""))] = item
+                # with the description: two products can share exhibitor and title (ERNST WAGNER, LN-LINE)
+                en = item.get("description", {}).get("en", "")
+                existing_by_key[(item.get("exhibitor", ""), item.get("title", {}).get("en", ""), clean(en))] = item
 
         out, seen, dupes = [], set(), 0
         for r in rows:
@@ -102,7 +104,7 @@ def main() -> None:
             # Excel numeric cells can arrive as floats like "42.0", so convert via float() before int().
             stand = int(float(c["Standnummer"]))
 
-            prev = existing_by_key.get((c["Exposant"], c["TitelEN"]), {})
+            prev = existing_by_key.get(key, {})
             cat_en = c["CategorieEN"]
             sub_en = c["SubcategorieEN"]
             cat_nl_default, cat_fr_default = CATEGORY_TRANSLATIONS.get(cat_en, (cat_en, cat_en))
