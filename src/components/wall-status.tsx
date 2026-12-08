@@ -83,7 +83,7 @@ export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: 
         height={9}
         fill="none"
         stroke="currentColor"
-        strokeWidth={1}
+        strokeWidth={1.4}
         strokeDasharray={status.phase === 'waiting' ? '1.5 1.2' : undefined}
         opacity={dim ? 0.45 : 1}
       />
@@ -113,7 +113,11 @@ export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: 
   );
 }
 
-/** Header status, right of A@W. Inherits the header's colour (white, or ink over light photos). */
+/**
+ * Header status, right of A@W, built as the mirror of the «« on the left: the same 64 × 44 area at the
+ * same distance from the edge, the wall glyph on top and a small label under it, so the header
+ * balances around the wordmark. Inherits the header's colour (white, or ink over light photos).
+ */
 export function WallIndicator({ className = '', style }: { className?: string; style?: CSSProperties }) {
   const { status, lang, openInfo } = useContext(WallCtx);
   if (!status) return null;
@@ -124,10 +128,10 @@ export function WallIndicator({ className = '', style }: { className?: string; s
       type="button"
       onClick={openInfo}
       aria-label={UI_COPY[lang].wallStatusAria(statusSentence(status, lang))}
-      className={`pointer-events-auto inline-flex h-[44px] items-center gap-[7px] border-0 bg-transparent px-1 text-inherit transition-opacity duration-150 select-none hover:opacity-85 active:opacity-60 ${className}`}
+      className={`pointer-events-auto inline-flex h-[44px] min-w-[64px] flex-col items-center justify-center gap-[5px] border-0 bg-transparent p-0 text-inherit transition-opacity duration-150 select-none hover:opacity-85 active:opacity-60 ${className}`}
       style={{ opacity: quiet ? 0.7 : 1, ...style }}
     >
-      <WallGlyph status={status} />
+      <WallGlyph status={status} width={26} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={label}
@@ -135,8 +139,9 @@ export function WallIndicator({ className = '', style }: { className?: string; s
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: 0.2 } }}
           exit={{ opacity: 0, transition: { duration: 0.12 } }}
-          className="whitespace-nowrap"
-          style={{ ...type.label, color: 'inherit' }}
+          // as wide as the «« column at most: a long place ("Uiterst rechts") wraps to two lines
+          className="max-w-[64px] text-center"
+          style={{ ...type.label, fontSize: '9px', lineHeight: '10px', letterSpacing: '0.9px', color: 'inherit' }}
         >
           {label}
         </motion.span>
@@ -302,7 +307,7 @@ export function WallInfo({ open, onClose }: { open: boolean; onClose: () => void
               ref={closeRef}
               type="button"
               onClick={onClose}
-              className="mt-5 flex h-[52px] items-center justify-between border-0 bg-paper px-5 transition-colors duration-75 select-none active:bg-accent [&:active>span]:text-paper"
+              className="mt-5 flex h-[52px] items-center justify-between border-0 bg-paper px-5 transition-colors duration-100 select-none active:bg-accent [&:active>span]:text-paper"
             >
               <span className="text-ink" style={type.cardHeading}>
                 {t.infoContinue}

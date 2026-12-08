@@ -158,7 +158,7 @@ export function Chip({
       type="button"
       aria-pressed={Boolean(selected)}
       onClick={onClick}
-      className={`relative inline-flex shrink-0 items-center justify-center border border-solid border-paper px-2.5 transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none after:absolute after:inset-x-0 after:content-[''] ${
+      className={`relative inline-flex min-w-[44px] shrink-0 items-center justify-center border border-solid border-paper px-2.5 transition-opacity duration-100 hover:opacity-90 active:opacity-65 select-none after:absolute after:inset-x-0 after:content-[''] ${
         small ? 'h-[34px] after:-inset-y-1' : 'h-[42px] after:inset-y-0'
       }`}
       style={{ backgroundColor: selected ? colors.paper : 'transparent' }}
@@ -331,9 +331,10 @@ export function BrandHeader({
           A@W
         </AppText>
       </Link>
-      {/* the touch wall link, right of A@W (only when opened from the wall's QR code) */}
+      {/* the touch wall link, right of A@W (only when opened from the wall's QR code); centred where the
+          «« is centred on the left (44 + 64 / 2 = 76 px from the edge), so the header balances */}
       <WallIndicator
-        className="absolute top-1/2 right-[16px] -translate-y-1/2"
+        className="absolute top-1/2 right-[76px] translate-x-1/2 -translate-y-1/2"
         style={{ filter: `drop-shadow(0 1px 6px ${shadow})` }}
       />
     </div>
