@@ -30,7 +30,7 @@ Central instruction guide for AI coding agents and human contributors working on
 | Bottom Sheet | `vaul` | Non-modal 2-snap-point route drawer mounted inside `.app-shell` |
 | Particle Cloud | HTML5 `<canvas>` | Retina DPR-scaled 3-layer sine drift, zero DOM overhead |
 | Data Pipeline | Python 3 + `openpyxl` | `scripts/import-excel.py` compiles `.xlsx` → `src/data/innovations.json`; `scripts/import-wall-ids.py` builds `src/data/wall-ids.json` from the wall's `photos.csv` |
-| Touch wall link | `fetch` → TouchWall's Cloudflare Worker | `GET api/product|ping` with room + session id; the wall gets the zones over SSE. Answers carry `walls` (walls listening) on Workers deployed after TouchWall `hub.js` added it. No SDK, no new backend |
+| Touch wall link | `fetch` → TouchWall's Cloudflare Worker | `GET api/product|ping|tilt` with room + session id; the wall gets the zones over SSE. Answers carry `walls` (walls listening) on Workers deployed after TouchWall `hub.js` added it. No SDK, no new backend |
 
 ---
 

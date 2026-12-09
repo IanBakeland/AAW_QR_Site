@@ -17,6 +17,8 @@ import { here, recall, remember, room } from './qr-link';
  * The phones and the wall never talk directly: both use the phone server of the wall project,
  * a Cloudflare Worker (TouchWall `worker/index.js` + `server/hub.js`, one Durable Object per room).
  *   GET api/product?room=&sid=&p=   innovation p (wall photo id)
+ *   GET api/tilt?room=&sid=&x=&y=   how the phone is tilted while the innovation is open (-100..100 each):
+ *                                   the material on the wall turns a little with it (newer Workers only)
  *   GET api/ping?room=&sid=         keep the zone; the server drops a phone quiet for 90 s
  *   GET api/select?room=&sid=&g=-1  clear: this phone leaves the wall
  * Every answer is { slot, group, product, walls }: slot 0..5 = the place on the wall (WALL_PLACES), null =
@@ -32,6 +34,9 @@ const API = import.meta.env.VITE_PHONE_SERVER || 'https://aw-materiaalmuur-phone
 const PING_MS = 30_000; // TouchWall config.zones.pingInterval: two missed pings still fit in the 90 s timeout
 const WAIT_RETRY_MS = 3_000; // while every zone is busy, ask again this often
 const LEAVE_MS = 400; // leaving a detail page clears the zone after this, unless another innovation opens
+const TILT_RANGE = 30; // degrees the phone turns away from how it was held for the wall's full tilt
+const TILT_STEP = 8; // send a tilt only when it changed this much (of -100..100): a still hand sends nothing
+const TILT_MS = 250; // and at most 4 a second: each one is a request to the Worker
 
 const photos: Record<string, number | undefined> = wallIds.photos;
 
@@ -91,7 +96,10 @@ const sid = room ? readSid() : '';
 /** True when this tab was opened from the wall's QR code (now or earlier in this tab). */
 export const wallConnected = room !== '';
 
-type Route = 'product' | 'ping' | 'select';
+type Route = 'product' | 'ping' | 'select' | 'tilt';
+
+/** iOS Safari only gives the tilt after the visitor allowed it, asked from inside a tap. */
+type MotionPermission = { requestPermission?: () => Promise<'granted' | 'denied'> };
 
 async function request(route: Route, params: Record<string, string> = {}) {
   const res = await fetch(`${API}api/${route}?${new URLSearchParams({ room, sid, ...params })}`, { cache: 'no-store' });
@@ -112,6 +120,12 @@ function createWallLink() {
   let latest = 0; // number of the newest tap: older answers are ignored
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+  // tilt: measured against how the phone was held when the innovation opened (`tiltBase`)
+  let tilting = false;
+  let tiltBase: [number, number] | null = null;
+  let tiltSent: [number, number] = [0, 0];
+  let tiltAt = 0;
+  let tiltTimer: ReturnType<typeof setTimeout> | undefined;
 
   function set(next: WallStatus, tap: boolean) {
     const same = next.phase === status.phase && next.place === status.place && next.walls === status.walls;
@@ -151,15 +165,56 @@ function createWallLink() {
     void send('ping', {}, false);
   }
 
+  // fire and forget: a lost tilt (or an older Worker without the route) changes nothing for the visitor
+  function sendTilt() {
+    tiltAt = performance.now();
+    request('tilt', { x: String(tiltSent[0]), y: String(tiltSent[1]) }).catch(() => {});
+  }
+
+  // gamma = left/right (right side down = +), beta = front/back (top edge up towards the visitor = +)
+  function onOrientation(e: DeviceOrientationEvent) {
+    if (!tilting || e.gamma === null || e.beta === null) return;
+    if (!tiltBase) {
+      tiltBase = [e.gamma, e.beta];
+      return;
+    }
+    const scale = (deg: number) => Math.round(Math.max(-1, Math.min(1, deg / TILT_RANGE)) * 100);
+    const next: [number, number] = [scale(e.gamma - tiltBase[0]), scale(e.beta - tiltBase[1])];
+    if (Math.abs(next[0] - tiltSent[0]) < TILT_STEP && Math.abs(next[1] - tiltSent[1]) < TILT_STEP) return;
+    tiltSent = next;
+    // too soon after the last one: send the newest tilt when the wait is over
+    const wait = TILT_MS - (performance.now() - tiltAt);
+    if (wait <= 0) sendTilt();
+    else if (tiltTimer === undefined) {
+      tiltTimer = setTimeout(() => {
+        tiltTimer = undefined;
+        if (tilting) sendTilt();
+      }, wait);
+    }
+  }
+
+  function stopTilt() {
+    tilting = false;
+    clearTimeout(tiltTimer);
+    tiltTimer = undefined;
+  }
+
   return {
     showInnovation(id: string) {
       clearTimeout(leaveTimer); // straight from one innovation to the next: no clear in between
       const p = photos[id];
       const label = byId(id)?.title.en ?? '';
-      if (p !== undefined) void send('product', { p: String(p) }, true, { label, ids: [id] });
+      if (p === undefined) return;
+      void send('product', { p: String(p) }, true, { label, ids: [id] });
+      // a new innovation starts level, from however the visitor holds the phone now
+      stopTilt();
+      tilting = true;
+      tiltBase = null;
+      tiltSent = [0, 0];
     },
 
     leave() {
+      stopTilt();
       clearTimeout(leaveTimer);
       leaveTimer = setTimeout(() => {
         if (last.group === null && status.phase !== 'sending') return; // nothing on the wall
@@ -180,7 +235,15 @@ function createWallLink() {
         if (!document.hidden) ping();
       };
       document.addEventListener('visibilitychange', onVisible);
+      window.addEventListener('deviceorientation', onOrientation);
+      // iOS: ask for the tilt on the visitor's first tap (Android and others give it without asking)
+      const motion = typeof DeviceOrientationEvent === 'undefined' ? {} : (DeviceOrientationEvent as unknown as MotionPermission);
+      const askMotion = () => void motion.requestPermission?.().catch(() => {});
+      if (motion.requestPermission) document.addEventListener('click', askMotion, { once: true, capture: true });
       return () => {
+        stopTilt();
+        window.removeEventListener('deviceorientation', onOrientation);
+        document.removeEventListener('click', askMotion, { capture: true });
         listener = () => {};
         clearInterval(keepAlive);
         clearTimeout(waitTimer);
