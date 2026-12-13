@@ -76,6 +76,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     ├── app.tsx                   # BrowserRouter, .app-shell, AppStateProvider, AnimatedRoutes
     ├── index.css                 # Tailwind @theme tokens, 100dvh shell, carousel & deferred CSS
     ├── theme.ts                  # Typed design tokens: colors, materialColors, mapColors, space, type
+    ├── assets/vertiko-livingwall-plus.webp  # The wall's cut-out (TouchWall photos/cutout/047), the welcome's product
     ├── data/
     │   ├── innovations.json      # GENERATED — never edit by hand
     │   ├── particle-palettes.json # GENERATED — photo colour grids for WallField (lazy-loaded)
@@ -90,7 +91,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
-    │   ├── home-welcome.tsx      # Welcome step on Home (from the wall's QR code, once per tab / 20 min); its button unlocks tilt on iOS
+    │   ├── home-welcome.tsx      # Welcome on Home (wall QR, once per tab / 20 min): cloud → product → text → button; a tap skips; the button unlocks tilt on iOS
     │   ├── wall-status.tsx       # Touch wall link UI: demo + step words, glyph, header indicator, pick notice, info panel (DESIGN §7.1)
     │   ├── wall-intro.tsx        # Phone → wall particle demonstration (canvas, wall-particles.ts), plays once
     │   ├── tilt.ts               # Phone tilt for Home (deviceorientation, relative, smoothed, iOS prompt)
