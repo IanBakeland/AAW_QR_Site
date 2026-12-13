@@ -272,19 +272,22 @@ export function clearFrame(img: ImageData) {
 }
 
 // ---------------------------------------------------------------------------
-// sprites: the wall's lit-sphere point sprite (sprite.wgsl ← glsl_sphere + pointsprite_points),
-// drawn with normal "over" blending like the wall (THREE.NormalBlending), not additive glow
+// sprites, drawn with normal "over" blending like the wall (THREE.NormalBlending):
+// - 'sphere': the material particles' crisp lit sphere (sprite.wgsl ← glsl_sphere + pointsprite_points)
+// - 'glow': the web particles' soft luminous point (glow.wgsl): a bright core, a faint halo and no hard
+//   edge, so dense particles blend into one fluid surface instead of reading as little balls
 // ---------------------------------------------------------------------------
 
+export type SpriteKind = 'sphere' | 'glow';
 type Sprite = { off: Int32Array; dx: Int8Array; dy: Int8Array; a: Float32Array; shade: Float32Array };
 const SPRITE_STEP = 0.25; // device px between prepared radii
-const SPRITES: Sprite[] = [];
+const SPRITES: Record<SpriteKind, Sprite[]> = { sphere: [], glow: [] };
 const LIGHT = (() => {
   const l = Math.hypot(-0.45, 0.55, 0.7);
   return [-0.45 / l, 0.55 / l, 0.7 / l];
 })();
 
-function makeSprite(radius: number): Sprite {
+function makeSprite(radius: number, kind: SpriteKind): Sprite {
   const R = Math.ceil(radius + 0.5);
   const dx: number[] = [];
   const dy: number[] = [];
@@ -293,51 +296,59 @@ function makeSprite(radius: number): Sprite {
   for (let y = -R; y <= R; y++) {
     for (let x = -R; x <= R; x++) {
       const d = Math.hypot(x, y);
-      const cover = Math.min(Math.max(radius + 0.5 - d, 0), 1); // anti-aliased round edge
-      if (cover <= 0) continue;
       const px = x / radius;
       const py = -y / radius; // v up
       const r2 = Math.min(px * px + py * py, 1);
       const nz = Math.sqrt(1 - r2);
       const diff = Math.max(px * LIGHT[0] + py * LIGHT[1] + nz * LIGHT[2], 0);
-      // reflect(-L, n).z = 2 (n·L) n.z - L.z
-      const spec = Math.pow(Math.max(2 * diff * nz - LIGHT[2], 0), 24) * 0.25;
+      let cover: number;
+      let c: number;
+      if (kind === 'glow') {
+        cover = Math.min(Math.exp(-r2 * 4.5) + Math.exp(-r2 * 1.4) * 0.3, 1) * (1 - smoothstep(0.8, 1, d / radius));
+        c = 0.85 + 0.3 * diff;
+      } else {
+        cover = Math.min(Math.max(radius + 0.5 - d, 0), 1); // anti-aliased round edge
+        // reflect(-L, n).z = 2 (n·L) n.z - L.z
+        c = 0.5 + 0.75 * diff + Math.pow(Math.max(2 * diff * nz - LIGHT[2], 0), 24) * 0.25;
+      }
+      if (cover <= 0.01) continue;
       dx.push(x);
       dy.push(y);
       a.push(cover);
-      shade.push((0.5 + 0.75 * diff + spec) * 255);
+      shade.push(c * 255);
     }
   }
   return { off: new Int32Array(dx.length), dx: Int8Array.from(dx), dy: Int8Array.from(dy), a: Float32Array.from(a), shade: Float32Array.from(shade) };
 }
 
-let spriteWidth = -1;
-function spriteFor(radius: number, width: number): Sprite {
-  if (width !== spriteWidth) {
+const spriteWidth: Record<SpriteKind, number> = { sphere: -1, glow: -1 };
+function spriteFor(radius: number, width: number, kind: SpriteKind): Sprite {
+  const list = SPRITES[kind];
+  if (width !== spriteWidth[kind]) {
     // offsets depend on the row length: rebuild them when the canvas width changes
-    spriteWidth = width;
-    for (const s of SPRITES) for (let k = 0; k < s.off.length; k++) s.off[k] = (s.dy[k] * width + s.dx[k]) * 4;
+    spriteWidth[kind] = width;
+    for (const s of list) for (let k = 0; k < s.off.length; k++) s.off[k] = (s.dy[k] * width + s.dx[k]) * 4;
   }
   const k = Math.max(0, Math.round(radius / SPRITE_STEP) - 2);
-  while (SPRITES.length <= k) {
-    const s = makeSprite((SPRITES.length + 2) * SPRITE_STEP);
+  while (list.length <= k) {
+    const s = makeSprite((list.length + 2) * SPRITE_STEP, kind);
     for (let j = 0; j < s.off.length; j++) s.off[j] = (s.dy[j] * width + s.dx[j]) * 4;
-    SPRITES.push(s);
+    list.push(s);
   }
-  return SPRITES[k];
+  return list[k];
 }
 
 /**
- * One particle: a small lit sphere times its colour (r/g/b 0..1), blended over what is already
+ * One particle: a sprite (a small lit sphere by default) times its colour (r/g/b 0..1), blended over what is already
  * drawn with the given alpha. x, y and radius in device pixels.
  */
-export function dot(img: ImageData, x: number, y: number, radius: number, r: number, g: number, b: number, alpha: number) {
+export function dot(img: ImageData, x: number, y: number, radius: number, r: number, g: number, b: number, alpha: number, kind: SpriteKind = 'sphere') {
   const w = img.width;
   const R = Math.ceil(radius + 0.5);
   const ix = Math.round(x);
   const iy = Math.round(y);
   if (ix < R || iy < R || ix >= w - R || iy >= img.height - R || alpha <= 0.004) return;
-  const s = spriteFor(radius, w);
+  const s = spriteFor(radius, w, kind);
   const data = img.data;
   const o = (iy * w + ix) * 4;
   for (let k = 0; k < s.off.length; k++) {

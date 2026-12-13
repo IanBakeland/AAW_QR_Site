@@ -38,8 +38,10 @@ import { tilt } from './tilt';
  *
  * - welcome (`intro`, home-welcome.tsx): 'form' gathers most particles into a real product, the wall's
  *   cut-out of VERTIKO LIVINGWALL PLUS (TouchWall photos/cutout/047, 192 px), spiralling in from the bottom
- *   up like a Material Reveal; 'top' lets it go and squeezes the whole cloud into the top band behind the
- *   wordmark, so the welcome text has the middle; null lets the cloud fill the screen again
+ *   up like a Material Reveal; 'top' sends the product's particles streaming up and out through the top
+ *   edge (top rows first), they come back in unseen as the cloud, which is squeezed into the top band
+ *   behind the wordmark so the welcome text has the middle; null lets the cloud fill the screen again
+ * - particles are TouchWall's web sprite (glow.wgsl): soft luminous points, not lit balls
  *
  * Pauses on hidden tabs; one still frame with prefers-reduced-motion.
  */
@@ -66,7 +68,7 @@ const FORMS = LAYOUT.length;
 const SIGMA = 0.34; // gaussian spread in units of the form radius (concentrated core)
 const EDGE_DUST = 0.6;
 const WARP = 0.22; // organic warp, wall metres (S)
-const POINT = 0.95; // sprite radius, CSS px (wall Point Size, scaled to a phone)
+const POINT = 1.45; // glow sprite radius, CSS px (wall Point Size, scaled to a phone; the bright core is about half)
 const RISE = 22; // s for one form to cross the screen from below the bottom to above the top
 const RISE_EASE = 2.2; // > 1: slow in the lower half, speeding up towards the top (sent to the wall)
 const LAUNCH = 2.2; // a tapped formation shoots up: screen heights per s² once it has gathered
@@ -86,10 +88,13 @@ const LEAN_Y = 0.045; // of the screen height
 const SHAPE_RES = 128; // cut-out samples per side (one per ~2.5 CSS px on a phone)
 const SHAPE_SHARE = 0.9; // particles that join the product; the rest keep drifting around it
 const SHAPE_GATHER = 1.8; // s for the whole product to gather (each particle takes 0.5 of it, staggered)
-const SHAPE_POINT = 1.35; // sprite size inside the product: denser, so the photo reads
+const SHAPE_POINT = 1.15; // sprite size inside the product: denser, so the photo reads
 const SHAPE_LIFT = 1.2; // the sprite's shading darkens a little: lift the photo back to its own brightness
 const SHAPE_SPRING = 7; // rad/s: product particles follow their path closely (the cloud's springs take seconds)
-const TOP_BAND = 0.34; // intro 'top': the cloud squeezed into this share of the screen height
+const FLOW_ACC = 0.5; // intro 'top': the product streams up and out, screen heights per s²
+const FLOW_STAGGER = 1; // s between the product's top row leaving and its bottom row
+const FLOW_END = 4.5; // s: whatever has not left the screen by then goes unseen
+const TOP_BAND = 0.28; // intro 'top': the forms' centres squeezed into this share of the screen height
 
 type Form = {
   cx: number;
@@ -193,6 +198,8 @@ type State = {
   se: Float32Array; // how far each particle is in the product (sprite size)
   formW: number;
   topW: number;
+  flowAt: number; // sim time the product started streaming out, -1 = not
+  gone: Uint8Array; // left through the top during this stream
 };
 
 function createState(): State {
@@ -224,6 +231,8 @@ function createState(): State {
     se: new Float32Array(n),
     formW: 0,
     topW: 0,
+    flowAt: -1,
+    gone: new Uint8Array(n),
   };
   for (let i = 0; i < n; i++) {
     // form by share, then a Box–Muller gaussian point (makeForm particles)
@@ -327,8 +336,18 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
   const kc0 = dt / COLOR_TIME;
 
   // welcome weights: the product gathers / lets go at an even pace, the top band eases (a still frame jumps)
-  const formT = st.intro === 'form' ? 1 : 0;
   const topT = st.intro === 'top' ? 1 : 0;
+  if (topT && st.flowAt < 0 && st.formW > 0) {
+    st.flowAt = t; // the product streams out
+    st.gone.fill(0);
+  } else if (!topT && st.flowAt >= 0) {
+    st.flowAt = -1; // the welcome restarted (B) or closed: let the product go back to the cloud
+    st.formW = 0;
+    st.gone.fill(0);
+  }
+  const flowing = st.flowAt >= 0 && st.formW > 0;
+  if (flowing && (t - st.flowAt > FLOW_END || !dt)) st.formW = 0; // stream over (a still frame skips it)
+  const formT = st.intro === 'form' || (flowing && st.formW > 0) ? 1 : 0;
   st.formW = dt ? Math.min(1, Math.max(0, st.formW + (Math.sign(formT - st.formW) * dt) / SHAPE_GATHER)) : formT;
   st.topW = dt ? st.topW + (topT - st.topW) * (1 - Math.exp(-dt / 0.6)) : topT;
   if (st.topW < 1e-3 && !topT) st.topW = 0;
@@ -402,15 +421,16 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
     x += Math.sin(t * 0.18 + tp) * ti * 0.04 * S;
     y += Math.sin(t * 0.15 + tp * 1.7) * ti * 0.04 * S;
 
-    // --- welcome: the cloud squeezed into the top band, fading out before its lower edge ---
+    // --- welcome: the forms' centres moved up into the top band (each form keeps most of its shape); a form
+    // still coming in from below stays hidden ---
     if (st.topW > 0) {
-      alpha *= 1 - st.topW * smoothstep(0.5 * H, 0.95 * H, y);
-      y = mix(y, y * TOP_BAND - H * 0.03, st.topW);
+      alpha *= 1 - st.topW * smoothstep(0.75 * H, H, f.cy);
+      y = mix(y, f.cy * TOP_BAND - H * 0.03 + (y - f.cy) * 0.75, st.topW);
     }
 
     // --- welcome: the product, spiralling in from the bottom up, breathing a little ---
     let e = 0;
-    if (shapeOn && rnd(i, 403) < SHAPE_SHARE) {
+    if (shapeOn && rnd(i, 403) < SHAPE_SHARE && !st.gone[i]) {
       const d = 0.5 * mix(rnd(i, 404), 0.5 - st.shy[i], 0.4);
       e = smoothstep(d, d + 0.5, st.formW);
       if (e > 0) {
@@ -418,8 +438,18 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
         const spread = (1 + 0.6 * (1 - e) + 0.012 * Math.sin(t * 0.9)) * shapeSize;
         const ox = st.shx[i] * spread;
         const oy = st.shy[i] * spread;
-        const tx = W / 2 + Math.cos(sw) * ox - Math.sin(sw) * oy;
-        const ty = shapeY + Math.sin(sw) * ox + Math.cos(sw) * oy;
+        let tx = W / 2 + Math.cos(sw) * ox - Math.sin(sw) * oy;
+        let ty = shapeY + Math.sin(sw) * ox + Math.cos(sw) * oy;
+        // streaming out: accelerating up, fanning out and swaying, top rows first
+        const lt = flowing ? t - st.flowAt - FLOW_STAGGER * (0.5 + st.shy[i]) - 0.25 * rnd(i, 405) : 0;
+        if (lt > 0) {
+          ty -= H * FLOW_ACC * lt * lt;
+          tx += ox * 0.6 * lt + Math.sin(lt * 1.8 + rnd(i, 406) * TAU) * S * 0.25 * Math.min(lt, 1);
+          if (st.py[i] < -4) {
+            st.gone[i] = 1; // out through the top: back to the cloud, unseen
+            e = 0; // (the mixes below then leave the cloud's values)
+          }
+        }
         x = mix(x, tx, e);
         y = mix(y, ty, e);
         r = mix(r, st.shc[i * 3], e);
@@ -428,6 +458,7 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
         alpha = mix(alpha, 1, e);
       }
     }
+    const left = st.se[i] > 0.5 && e === 0 && st.gone[i] === 1;
     st.se[i] = e;
 
     // --- filter event at a tag: energy ring + recruitment into the formation ---
@@ -463,15 +494,16 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
 
     // --- glsl_sim: damped spring toward the target ---
     // a form that left through the top comes back in below the bottom: jump there unseen
-    if (st.init || (e === 0 && (f.wrapped || (!st.topW && y - st.py[i] > H * 0.6)))) {
+    // (a particle that streamed out of the top comes back as the cloud from black: a slow fade in)
+    if (st.init || left || (e === 0 && (f.wrapped || (!st.topW && y - st.py[i] > H * 0.6)))) {
       st.px[i] = x;
       st.py[i] = y;
       st.vx[i] = 0;
       st.vy[i] = 0;
-      st.cr[i] = r;
-      st.cg[i] = gC;
-      st.cb[i] = b;
-      st.ca[i] = alpha;
+      st.cr[i] = left ? 0 : r;
+      st.cg[i] = left ? 0 : gC;
+      st.cb[i] = left ? 0 : b;
+      st.ca[i] = left ? 0 : alpha;
       continue;
     }
     const w = mix(mix(0.8, 2, rnd(i, 101)) * RESPONSE * (1 + 1.2 * energy + 1.5 * st.topW), SHAPE_SPRING * mix(0.8, 1.2, rnd(i, 101)), e);
@@ -499,7 +531,7 @@ function draw(st: State, img: ImageData, dpr: number) {
   clearFrame(img);
   for (let i = 0; i < st.n; i++) {
     const size = st.size[i] * (1 + (SHAPE_POINT - 1) * st.se[i]);
-    dot(img, st.px[i] * dpr, st.py[i] * dpr, size * dpr, st.cr[i], st.cg[i], st.cb[i], st.ca[i] * GAIN);
+    dot(img, st.px[i] * dpr, st.py[i] * dpr, size * dpr, st.cr[i], st.cg[i], st.cb[i], st.ca[i] * GAIN, 'glow');
   }
 }
 
@@ -558,7 +590,9 @@ export const HomeField = memo(function HomeField({ pulse, intro = null }: { puls
         slow = 0;
         cost = FRAME_BUDGET * 0.8;
       }
-      run();
+      // chain straight on (not run(): that restarts the clock, so dt would leave out this frame's own work
+      // and the cloud would run slower the heavier a frame is, out of step with the welcome's timers)
+      if (!document.hidden) raf = requestAnimationFrame(frame);
     };
     const run = () => {
       if (!raf && !reduced && !document.hidden && lib) {

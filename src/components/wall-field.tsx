@@ -392,7 +392,8 @@ export const WallField = memo(function WallField({ filter }: { filter: FieldFilt
       fragments = fragments.filter((f) => stepFragment(f, lib!, clock, dt));
       if (fragments.length) {
         render();
-        run();
+        // chain straight on: run() restarts the clock, which would leave this frame's own work out of dt
+        if (onScreen && !document.hidden) raf = requestAnimationFrame(frame);
       } else {
         if (!blank) {
           render();

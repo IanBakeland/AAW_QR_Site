@@ -48,7 +48,7 @@ export function firstPick() {
 
 /** Welcome steps: 0 the cloud, 1 the product forms, 2 it lets go upwards, 3 the text, then the button. */
 export type WelcomeStep = 0 | 1 | 2 | 3;
-const STEP_AT = [1200, 6200, 7200];
+const STEP_AT = [1200, 6200, 7600];
 const BUTTON_AFTER = 1.2; // s after the text: the button comes last // ms after the welcome opens, for steps 1, 2 and 3
 
 /**

@@ -88,6 +88,7 @@ export function HomePage() {
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [welcome, setWelcome] = useState(() => wallConnected && shouldWelcome());
   const [welcomeStep, setWelcomeStep] = useState<WelcomeStep>(0);
+  const [welcomeRun, setWelcomeRun] = useState(0); // a new key per run: B replays it from the start, even while it shows
   const intro: HomeIntro = !welcome ? null : (['cloud', 'form', 'top', 'top'] as const)[welcomeStep];
 
   // The tap that closes the welcome is also the one Safari needs to ask for the motion sensor.
@@ -127,6 +128,7 @@ export function HomePage() {
       if (e.key.toLowerCase() !== 'b' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]')) return;
       setWelcomeStep(0);
+      setWelcomeRun((n) => n + 1);
       setWelcome(true);
     };
     window.addEventListener('keydown', onKey);
@@ -300,7 +302,7 @@ export function HomePage() {
             </Link>
           </div>
 
-          <AnimatePresence>{welcome && <HomeWelcome k={k} top={110 * sy} step={welcomeStep} onStep={setWelcomeStep} onStart={start} />}</AnimatePresence>
+          <AnimatePresence>{welcome && <HomeWelcome key={welcomeRun} k={k} top={110 * sy} step={welcomeStep} onStep={setWelcomeStep} onStart={start} />}</AnimatePresence>
         </>
       )}
     </main>
