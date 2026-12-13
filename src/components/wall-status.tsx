@@ -1,27 +1,35 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { type Lang, UI_COPY } from '@/data';
 import { here } from '@/state/qr-link';
 import { WALL_PLACES, type WallStatus } from '@/state/wall-link';
 import { colors, type } from '@/theme';
 
-import { portalPoint, WallIntro } from './wall-intro';
-
 /**
- * Everything that tells a visitor their phone is linked to the touch wall, in one visual language:
- * - WallDemo       phone → particles → the wall (wall-intro.tsx) with three step words; welcome + WallInfo
+ * What tells a visitor their pick reached the touch wall, in one visual language:
  * - WallGlyph      the wall as a small 8 : 5 card (brandbook 06 · Cards); the visitor's pick sits in
  *                  it where it really is on the wall
- * - WallNotice     after a pick: what was picked, sending → what the server answered
- * - WallInfo       the demonstration again, with the visitor's own pick and place, and the status
- *                  (opens by itself on the visitor's first material)
- * No zone numbers anywhere: visitors see *where* on the wall (left … far right) and *what* (the name
- * the wall shows). Only rendered when the site was opened from the wall's QR code (status !== null).
+ * - WallNotice     after a pick: sending → what the server answered (the material's title is already on
+ *                  the page, so the notice only says where)
+ * No zone numbers anywhere: visitors see *where* on the wall (left … far right). Only rendered when the
+ * site was opened from the wall's QR code.
  */
 
-type WallContext = { status: WallStatus | null; lang: Lang };
-export const WallCtx = createContext<WallContext>({ status: null, lang: 'en' });
+/** How big the portal's far opening looks next to its near one (its depth in perspective). */
+const PORTAL_BACK = 0.45;
+
+/**
+ * A point on the LED portal's walls, drawn as a tunnel seen straight into its opening. (u, v) is a point
+ * of the wall image, which the portal splits like TouchWall's src/portal/model.js: the left half on the
+ * left wall from the front (where the visitor stands) to the back, the right half on the right wall from
+ * the back to the front. The opening has its centre at (cx, cy) and half size (hw, hh).
+ */
+function portalPoint(u: number, v: number, cx: number, cy: number, hw: number, hh: number): [number, number] {
+  const left = u < 0.5;
+  const depth = left ? u * 2 : (1 - u) * 2; // 0 at the front, 1 at the back
+  const scale = 1 / (1 + depth * (1 / PORTAL_BACK - 1)); // perspective: how big that depth looks
+  return [cx + (left ? -hw : hw) * scale, cy + (1 - 2 * v) * hh * scale];
+}
 
 const placeName = (status: WallStatus, lang: Lang) => UI_COPY[lang].wallPlaces[status.place ?? 2];
 const live = (status: WallStatus) => status.phase === 'placed' && (status.walls ?? 0) > 0;
@@ -143,8 +151,7 @@ function SendChevrons({ status }: { status: WallStatus }) {
 
 /**
  * The confirmation after a pick, at the bottom where the thumb is. A black card with a hairline
- * (brandbook 10 · Code frame): what was picked (as the wall writes it), then where it is; the frame
- * turns accent only when a wall has the pick.
+ * (brandbook 10 · Code frame) that says where the pick is; the frame turns accent only when a wall has it.
  */
 export function WallNotice({ notice, lang }: { notice: { id: number; status: WallStatus } | null; lang: Lang }) {
   const reduced = useReducedMotion();
@@ -161,10 +168,7 @@ export function WallNotice({ notice, lang }: { notice: { id: number; status: Wal
           style={{ borderColor: live(status) ? colors.accent : colors.line, transition: 'border-color 300ms', color: colors.text }}
         >
           <WallGlyph status={status} width={30} />
-          <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-            <span className="truncate" style={{ ...type.label, color: colors.muted }}>
-              {status.pick?.label || UI_COPY[lang].wallLabel}
-            </span>
+          <div className="flex min-w-0 flex-1 flex-col">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
                 key={status.phase + (status.walls ?? '')}
@@ -178,112 +182,6 @@ export function WallNotice({ notice, lang }: { notice: { id: number; status: Wal
             </AnimatePresence>
           </div>
           <SendChevrons status={status} />
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
-  );
-}
-
-/**
- * The demonstration with its three step words (brandbook index style: number + word), which light
- * up with the animation. The animation carries the meaning; the words only name the steps.
- */
-export function WallDemo({ lang, ids, place, scale = 1 }: { lang: Lang; ids?: string[]; place?: number; scale?: number }) {
-  const reduced = useReducedMotion();
-  const [stage, setStage] = useState<0 | 1 | 2>(0);
-  const t = UI_COPY[lang];
-  return (
-    <div className="w-full">
-      <WallIntro ids={ids} place={place} onStage={setStage} replayLabel={t.introReplay} />
-      <ol aria-hidden="true" className="m-0 mt-[10px] flex list-none justify-between p-0" style={{ gap: 8 * scale }}>
-        {t.introSteps.map((word, i) => (
-          <li
-            key={word}
-            className="flex items-baseline gap-[5px] whitespace-nowrap transition-colors duration-300"
-            style={{ ...type.label, fontSize: `${11 * scale}px`, color: reduced || i <= stage ? colors.text : colors.faint, textShadow: '0 1px 8px rgba(10,10,12,0.9)' }}
-          >
-            <span style={{ fontWeight: 300 }}>{String(i + 1).padStart(2, '0')}</span>
-            {word}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-/** The explanation after the first material: the demonstration with the visitor's own pick. */
-export function WallInfo({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { status, lang } = useContext(WallCtx);
-  const reduced = useReducedMotion();
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-  const t = UI_COPY[lang];
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    closeRef.current?.focus({ preventScroll: true });
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  return (
-    <AnimatePresence>
-      {open && status ? (
-        <motion.div key="wall-info" className="absolute inset-0 z-[60]" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
-          <motion.button
-            type="button"
-            aria-label={t.infoClose}
-            tabIndex={-1}
-            onClick={onClose}
-            className="absolute inset-0 border-0 p-0"
-            style={{ backgroundColor: colors.scrim }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.2 } }}
-            exit={{ opacity: 0, transition: { duration: 0.2 } }}
-          />
-          <motion.section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="wall-info-title"
-            className="absolute inset-x-0 bottom-0 flex flex-col border-t border-solid bg-bg px-7 pt-6"
-            style={{ borderColor: colors.line, paddingBottom: 'calc(var(--safe-bottom) + 20px)' }}
-            initial={{ y: reduced ? 0 : '100%', opacity: reduced ? 0 : 1 }}
-            animate={{ y: 0, opacity: 1, transition: { duration: reduced ? 0.15 : 0.3, ease: [0.32, 0.72, 0, 1] } }}
-            exit={{ y: reduced ? 0 : '100%', opacity: reduced ? 0 : 1, transition: { duration: 0.22, ease: 'easeIn' } }}
-          >
-            <span style={{ ...type.label, color: colors.muted }}>{t.welcomeLabel}</span>
-            <div className="mx-auto mt-3 w-full max-w-[320px]">
-              <WallDemo lang={lang} ids={status.pick?.ids} place={status.phase === 'placed' ? status.place : undefined} />
-            </div>
-            <h2 id="wall-info-title" className="m-0 mt-5" style={{ ...type.display, fontSize: '26px', lineHeight: '30px', color: colors.text }}>
-              {t.welcomeTitle}
-            </h2>
-            <p className="m-0 mt-2" style={{ ...type.body, color: colors.textSoft }}>
-              {t.welcomeBody}
-            </p>
-            <div className="mt-4 flex items-center gap-3 border-t border-solid pt-4" style={{ borderColor: colors.line, color: colors.text }}>
-              <WallGlyph status={status} width={24} />
-              <span className="min-w-0" style={{ ...type.bodyStrong, fontSize: '14px', lineHeight: '18px' }}>
-                {status.pick?.label && status.phase !== 'ready' ? <span className="block truncate" style={{ ...type.label, color: colors.muted }}>{status.pick.label}</span> : null}
-                {statusSentence(status, lang)}
-              </span>
-            </div>
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={onClose}
-              className="mt-5 flex h-[52px] items-center justify-between border-0 bg-paper px-5 transition-colors duration-100 select-none active:bg-accent [&:active>span]:text-paper"
-            >
-              <span className="text-ink" style={type.cardHeading}>
-                {t.infoContinue}
-              </span>
-              <svg width={28} height={14} viewBox="0 0 30 14" aria-hidden="true" className="shrink-0">
-                <path d="M2 1l6 6-6 6M12 1l6 6-6 6M22 1l6 6-6 6" stroke={colors.ink} strokeWidth={2} fill="none" />
-              </svg>
-            </button>
-          </motion.section>
         </motion.div>
       ) : null}
     </AnimatePresence>

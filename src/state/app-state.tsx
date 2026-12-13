@@ -5,10 +5,11 @@ import type { NavigateFunction } from 'react-router';
 import { detectDeviceLang, type Lang } from '@/data';
 import { colors, type } from '@/theme';
 
-import { firstPick } from '@/components/home-welcome';
-import { WallCtx, WallInfo, WallNotice } from '@/components/wall-status';
+import { WallNotice } from '@/components/wall-status';
 
-import { useWallLink, type WallLink, type WallStatus, wallConnected } from './wall-link';
+import { useWallLink, type WallLink, type WallStatus } from './wall-link';
+
+const NOTICE_MS = 4500; // how long the wall notice stays after the answer: long enough to read on the way
 
 /** Prototype state only: nothing is persisted, everything resets on reload (the wall link keeps its ids per tab). */
 type AppState = {
@@ -68,38 +69,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => setToastItem(null), 1800);
   }, []);
 
-  // The touch wall: a status that only changes on real answers (WallInfo), and a notice
-  // after each pick that stays while it is sending and a moment after the answer.
-  const [wallStatus, setWallStatus] = useState<WallStatus | null>(wallConnected ? { phase: 'ready' } : null);
+  // The touch wall: a notice after each pick that stays while it is sending and a while after the answer.
   const [notice, setNotice] = useState<{ id: number; status: WallStatus } | null>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
   const wall = useWallLink(
     useCallback((status: WallStatus, fromTap: boolean) => {
-      setWallStatus(status);
       if (!fromTap) return;
       clearTimeout(noticeTimer.current);
-      // the first material that reaches a place: show what just happened, once, instead of the notice
-      if (status.phase === 'placed' && firstPick()) {
-        setNotice(null);
-        setInfoOpen(true);
-        return;
-      }
       setNotice((prev) => ({ id: prev?.id ?? Date.now(), status }));
       // a request the browser never finishes still lets the notice go after a while
-      noticeTimer.current = setTimeout(() => setNotice(null), status.phase === 'sending' ? 10_000 : 2600);
+      noticeTimer.current = setTimeout(() => setNotice(null), status.phase === 'sending' ? 10_000 : NOTICE_MS);
     }, []),
   );
-  const closeInfo = useCallback(() => setInfoOpen(false), []);
 
   return (
     <Ctx.Provider value={{ lang, results, setResults, toast, wall }}>
-      <WallCtx.Provider value={{ status: wallStatus, lang }}>
-        {children}
-        <WallInfo open={infoOpen} onClose={closeInfo} />
-      </WallCtx.Provider>
+      {children}
       <div
         aria-live="polite"
         role="status"

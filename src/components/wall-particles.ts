@@ -5,7 +5,7 @@ import { colors } from '@/theme';
  * Shared building blocks of the phone ports of the A@W material wall
  * (ThreeToTouchDesigner, src/wall/shaders/particles.wgsl): the shader's hash and simplex noise,
  * the product-photo colour library (8 × 8 grids from scripts/extract-palettes.py, graded like
- * glsl_grade), formationPoint(), a baked noise grid and the wall's lit-sphere sprite renderer.
+ * glsl_grade), formationPoint(), a baked noise grid and the wall's sprite renderer (lit sphere, soft glow).
  * Used by WallField (overview header fragments) and HomeField (home cloud).
  */
 

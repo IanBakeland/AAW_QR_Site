@@ -33,7 +33,7 @@ import { tilt } from './tilt';
  *   outward with the subcategory's photos and pulls nearby particles into a dense formation of
  *   two or three of them (formationPoint + spiral approach), with an energy ring and livelier springs
  * - tilt (tilt.ts): the forms lean with the phone; the springs make the particles follow fluidly
- * - glsl_sim spring per particle, glsl_grade colours, the wall's lit-sphere sprite with normal
+ * - glsl_sim spring per particle, glsl_grade colours, TouchWall's soft web sprite (glow) with normal
  *   blending (wall-particles.ts); noise is baked into coarse grids per frame like glsl_folds
  *
  * - welcome (`intro`, home-welcome.tsx): 'form' gathers most particles into a real product, the wall's

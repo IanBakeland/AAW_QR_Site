@@ -92,10 +92,9 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
     │   ├── home-welcome.tsx      # Welcome on Home (wall QR, once per tab / 20 min): cloud → product → text → button; a tap skips; the button unlocks tilt on iOS
-    │   ├── wall-status.tsx       # Touch wall link UI: demo + step words, glyph, pick notice, info panel (DESIGN §7.1)
-    │   ├── wall-intro.tsx        # Phone → wall particle demonstration (canvas, wall-particles.ts), plays once
+    │   ├── wall-status.tsx       # Touch wall link UI: glyph + the notice after a pick (DESIGN §7.1)
     │   ├── tilt.ts               # Phone tilt for Home (deviceorientation, relative, smoothed, iOS prompt)
-    │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere sprites
+    │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere + glow (TouchWall glow.wgsl) sprites
     │   ├── home-field.tsx        # Home cloud: live wall port behind the tags, tag hover = filter event
     │   ├── wall-field.tsx        # Live canvas port of the material wall in the overview header (photo colours, filter events)
     │   ├── image-carousel.tsx    # Native CSS scroll-snap hero gallery with scrollend sync
@@ -142,9 +141,9 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
 ## 6. Important technical constraints & decisions to respect
 
 1. **Content integrity**: Do not edit `src/data/innovations.json` by hand, rewrite truncated titles, or invent exhibitor details. Modify `scripts/import-excel.py` or `data/source/innovations.xlsx` and run `npm run import-data`.
-2. **No client persistence**: Session state (`lang`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested. The exceptions are the touch wall link: the wall's (or portal's) room code, whether it was the portal's, and an anonymous session id (`qr-link.ts`, `wall-link.ts`) and the time the welcome was dismissed plus whether the first-material panel showed (`home-welcome.tsx`) live in `sessionStorage` (per tab), because in-app navigation drops `?room=`, a reload must keep the visitor's zone, and a returning visitor should not get the welcome again.
+2. **No client persistence**: Session state (`lang`, `results`) intentionally resets on page reload so client demos and shared exhibition test phones start clean. Do not add `localStorage` or `IndexedDB` state persistence unless explicitly requested. The exceptions are the touch wall link: the wall's (or portal's) room code, whether it was the portal's, and an anonymous session id (`qr-link.ts`, `wall-link.ts`) and the time the welcome was dismissed (`home-welcome.tsx`) live in `sessionStorage` (per tab), because in-app navigation drops `?room=`, a reload must keep the visitor's zone, and a returning visitor should not get the welcome again.
 3. **Vaul drawer snap math**: `vaul` computes pixel `snapPoints` against `container.clientHeight` (`translate3d(0, containerHeight - snapPx, 0)`). Keep `Drawer.Content` at `h-full` with its inner wrapper sized to the active snap height (`EXPANDED_SNAP` / `COLLAPSED_SNAP`), and always pass `container={portalContainer}` so the drawer stays inside `.app-shell` on desktop screens.
-4. **Canvas over SVG for particles**: `HomeField` and `WallField` are phone ports of the wall installation (ThreeToTouchDesigner `particles.wgsl`). Keep them on one HTML5 `<canvas>` with the wall's lit-sphere sprite drawn with normal (over) blending into one ImageData (`dot()`), noise baked into coarse `NoiseGrid`s per frame, a `visibilitychange` pause and `prefers-reduced-motion` still frame—no DOM/SVG particles, no WebGPU requirement.
+4. **Canvas over SVG for particles**: `HomeField` and `WallField` are phone ports of the wall installation (ThreeToTouchDesigner `particles.wgsl`). Keep them on one HTML5 `<canvas>` with the wall's sprites (lit sphere; TouchWall's soft glow on Home) drawn with normal (over) blending into one ImageData (`dot()`), noise baked into coarse `NoiseGrid`s per frame, a `visibilitychange` pause and `prefers-reduced-motion` still frame—no DOM/SVG particles, no WebGPU requirement.
 5. **Below-the-fold list performance**: Keep `.card-deferred` (`content-visibility: auto; contain-intrinsic-size: auto none auto 215px`) and `loading="lazy"` restricted to cards at `index >= 6`; keep `index === 0` eager with `fetchPriority="high"`.
 
 ---

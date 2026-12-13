@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 
-import { byId } from '@/data';
 import wallIds from '@/data/wall-ids.json';
 
 import { here, recall, remember, room } from './qr-link';
@@ -54,9 +53,6 @@ export const WALL_PLACES: [number, number][] = (here === 'portal'
   : [[-1.8, 0.3], [1.7, -0.25], [-0.1, 0.35], [2.6, 0.3], [-2.6, -0.35], [0.7, -0.4]]
 ).map(([x, y]) => [(x + 3) / 6, (y + 1.25) / 2.5]);
 
-/** What the visitor picked: the name as the wall shows it (English source) and its innovations. */
-export type WallPick = { label: string; ids: string[] };
-
 /**
  * What the visitor's phone knows about the wall, from real answers only:
  * - ready    linked by the QR code, nothing of this phone on the wall (yet, or after All)
@@ -71,7 +67,6 @@ export type WallStatus = {
   phase: 'ready' | 'sending' | 'placed' | 'waiting' | 'offline';
   place?: number;
   walls?: number;
-  pick?: WallPick;
 };
 
 export type WallLink = {
@@ -135,10 +130,10 @@ function createWallLink() {
 
   // `tap` = the visitor did something: always confirm it. Pings only report changes.
   // `fresh` = this request replaces everything before it (a pick, or leaving the page)
-  async function send(route: Route, params: Record<string, string>, tap: boolean, pick = status.pick, fresh = tap) {
+  async function send(route: Route, params: Record<string, string>, tap: boolean, fresh = tap) {
     if (!room) return;
     const id = fresh ? ++latest : latest;
-    if (tap) set({ ...status, phase: 'sending', pick }, true);
+    if (tap) set({ ...status, phase: 'sending' }, true);
     let reply: WallReply;
     try {
       reply = await request(route, params);
@@ -154,10 +149,10 @@ function createWallLink() {
     if (reply.group === null) set({ phase: 'ready', walls }, tap); // the place expired
     else if (reply.slot === null) {
       waitTimer = setTimeout(ping, WAIT_RETRY_MS);
-      set({ phase: 'waiting', walls, pick }, tap);
+      set({ phase: 'waiting', walls }, tap);
     } else {
       const arrived = status.phase === 'waiting'; // the place the visitor waited for: tell them
-      set({ phase: 'placed', place: reply.slot, walls, pick }, tap || arrived);
+      set({ phase: 'placed', place: reply.slot, walls }, tap || arrived);
     }
   }
 
@@ -203,9 +198,8 @@ function createWallLink() {
     showInnovation(id: string) {
       clearTimeout(leaveTimer); // straight from one innovation to the next: no clear in between
       const p = photos[id];
-      const label = byId(id)?.title.en ?? '';
       if (p === undefined) return;
-      void send('product', { p: String(p) }, true, { label, ids: [id] });
+      void send('product', { p: String(p) }, true);
       // a new innovation starts level, from however the visitor holds the phone now
       stopTilt();
       tilting = true;
@@ -219,7 +213,7 @@ function createWallLink() {
       leaveTimer = setTimeout(() => {
         if (last.group === null && status.phase !== 'sending') return; // nothing on the wall
         clearTimeout(waitTimer);
-        void send('select', { g: '-1' }, false, undefined, true);
+        void send('select', { g: '-1' }, false, true);
       }, LEAVE_MS);
     },
 

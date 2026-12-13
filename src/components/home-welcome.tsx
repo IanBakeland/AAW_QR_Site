@@ -11,11 +11,9 @@ const COPY = UI_COPY.en; // Home is English only, like the Figma frame
  * When the welcome shows: once per tab (sessionStorage, like the wall link's ids), and again after
  * WELCOME_AGAIN_MS without it. A scan from the camera opens a new tab, so every new visitor sees it;
  * a returning visitor in the same tab is not interrupted; a phone handed on later explains itself
- * again. The explanation (WallInfo) opens by itself on the visitor's first material (firstPick): the
- * moment the link means something.
+ * again.
  */
 const WELCOME_KEY = 'aw_welcomed';
-const FIRST_PICK_KEY = 'aw_first_pick';
 const WELCOME_AGAIN_MS = 20 * 60_000; // longer than a visit at the wall, shorter than a shared phone's idle time
 
 export function shouldWelcome() {
@@ -29,20 +27,8 @@ export function shouldWelcome() {
 function markWelcomed() {
   try {
     sessionStorage.setItem(WELCOME_KEY, String(Date.now()));
-    sessionStorage.removeItem(FIRST_PICK_KEY); // a new visitor: explain their first material too
   } catch {
     // private mode without storage: it shows again on the next load, nothing breaks
-  }
-}
-
-/** True once per visitor (same reset as the welcome); without storage it never interrupts. */
-export function firstPick() {
-  try {
-    if (sessionStorage.getItem(FIRST_PICK_KEY)) return false;
-    sessionStorage.setItem(FIRST_PICK_KEY, '1');
-    return true;
-  } catch {
-    return false;
   }
 }
 
