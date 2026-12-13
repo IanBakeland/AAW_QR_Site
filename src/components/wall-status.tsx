@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { createContext, type CSSProperties, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { type Lang, UI_COPY } from '@/data';
 import { here } from '@/state/qr-link';
@@ -13,37 +13,18 @@ import { portalPoint, WallIntro } from './wall-intro';
  * - WallDemo       phone → particles → the wall (wall-intro.tsx) with three step words; welcome + WallInfo
  * - WallGlyph      the wall as a small 8 : 5 card (brandbook 06 · Cards); the visitor's pick sits in
  *                  it where it really is on the wall
- * - WallIndicator  persistent, in the header row: glyph + one word (where, or the state); tap = WallInfo
  * - WallNotice     after a pick: what was picked, sending → what the server answered
  * - WallInfo       the demonstration again, with the visitor's own pick and place, and the status
+ *                  (opens by itself on the visitor's first material)
  * No zone numbers anywhere: visitors see *where* on the wall (left … far right) and *what* (the name
  * the wall shows). Only rendered when the site was opened from the wall's QR code (status !== null).
- * No imports from ui.tsx: BrandHeader there renders WallIndicator.
  */
 
-type WallContext = { status: WallStatus | null; lang: Lang; openInfo: () => void };
-export const WallCtx = createContext<WallContext>({ status: null, lang: 'en', openInfo: () => {} });
+type WallContext = { status: WallStatus | null; lang: Lang };
+export const WallCtx = createContext<WallContext>({ status: null, lang: 'en' });
 
 const placeName = (status: WallStatus, lang: Lang) => UI_COPY[lang].wallPlaces[status.place ?? 2];
 const live = (status: WallStatus) => status.phase === 'placed' && (status.walls ?? 0) > 0;
-
-/** One word for the header: only what the last answer said. */
-function statusLabel(status: WallStatus, lang: Lang) {
-  const t = UI_COPY[lang];
-  if (status.walls === 0 && (status.phase === 'ready' || status.phase === 'placed')) return t.wallOffLabel;
-  switch (status.phase) {
-    case 'sending':
-      return t.wallSendingLabel;
-    case 'placed':
-      return placeName(status, lang);
-    case 'waiting':
-      return t.wallWaitingLabel;
-    case 'offline':
-      return t.wallOfflineLabel;
-    default:
-      return t.wallLabel;
-  }
-}
 
 /** One sentence: "on the wall" only when the server says a wall is listening, "sent" when it cannot say. */
 export function statusSentence(status: WallStatus, lang: Lang) {
@@ -133,43 +114,6 @@ export function WallGlyph({ status, width = 20 }: { status: WallStatus; width?: 
         />
       ) : null}
     </svg>
-  );
-}
-
-/**
- * Header status, right of A@W, built as the mirror of the «« on the left: the same 64 × 44 area at the
- * same distance from the edge, the wall glyph on top and a small label under it, so the header
- * balances around the wordmark. Inherits the header's colour (white, or ink over light photos).
- */
-export function WallIndicator({ className = '', style }: { className?: string; style?: CSSProperties }) {
-  const { status, lang, openInfo } = useContext(WallCtx);
-  if (!status) return null;
-  const label = statusLabel(status, lang);
-  const quiet = status.phase === 'offline' || status.walls === 0;
-  return (
-    <button
-      type="button"
-      onClick={openInfo}
-      aria-label={UI_COPY[lang].wallStatusAria(statusSentence(status, lang))}
-      className={`pointer-events-auto inline-flex h-[44px] min-w-[64px] flex-col items-center justify-center gap-[5px] border-0 bg-transparent p-0 text-inherit transition-opacity duration-150 select-none hover:opacity-85 active:opacity-60 ${className}`}
-      style={{ opacity: quiet ? 0.7 : 1, ...style }}
-    >
-      <WallGlyph status={status} width={26} />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={label}
-          aria-hidden="true"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: 0.2 } }}
-          exit={{ opacity: 0, transition: { duration: 0.12 } }}
-          // as wide as the «« column at most: a long place ("Uiterst rechts") wraps to two lines
-          className="max-w-[64px] text-center"
-          style={{ ...type.label, fontSize: '9px', lineHeight: '10px', letterSpacing: '0.9px', color: 'inherit' }}
-        >
-          {label}
-        </motion.span>
-      </AnimatePresence>
-    </button>
   );
 }
 
@@ -267,7 +211,7 @@ export function WallDemo({ lang, ids, place, scale = 1 }: { lang: Lang; ids?: st
   );
 }
 
-/** The explanation on demand (the header indicator): the demonstration with the visitor's own pick. */
+/** The explanation after the first material: the demonstration with the visitor's own pick. */
 export function WallInfo({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { status, lang } = useContext(WallCtx);
   const reduced = useReducedMotion();

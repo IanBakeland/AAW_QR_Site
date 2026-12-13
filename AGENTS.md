@@ -92,7 +92,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   │                         #   ExampleBadge, Placeholder, Chevrons
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
     │   ├── home-welcome.tsx      # Welcome on Home (wall QR, once per tab / 20 min): cloud → product → text → button; a tap skips; the button unlocks tilt on iOS
-    │   ├── wall-status.tsx       # Touch wall link UI: demo + step words, glyph, header indicator, pick notice, info panel (DESIGN §7.1)
+    │   ├── wall-status.tsx       # Touch wall link UI: demo + step words, glyph, pick notice, info panel (DESIGN §7.1)
     │   ├── wall-intro.tsx        # Phone → wall particle demonstration (canvas, wall-particles.ts), plays once
     │   ├── tilt.ts               # Phone tilt for Home (deviceorientation, relative, smoothed, iOS prompt)
     │   ├── wall-particles.ts     # Shared wall port: shader hash/noise, photo colour library, formationPoint, noise grid, lit-sphere sprites

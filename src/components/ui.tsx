@@ -1,7 +1,6 @@
 import { type ButtonHTMLAttributes, type ElementType, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { WallIndicator } from '@/components/wall-status';
 import { colors, touch, type, type TypeVariant } from '@/theme';
 
 type AppTextProps = HTMLAttributes<HTMLElement> & {
@@ -331,12 +330,6 @@ export function BrandHeader({
           A@W
         </AppText>
       </Link>
-      {/* the touch wall link, right of A@W (only when opened from the wall's QR code); centred where the
-          «« is centred on the left (44 + 64 / 2 = 76 px from the edge), so the header balances */}
-      <WallIndicator
-        className="absolute top-1/2 right-[76px] translate-x-1/2 -translate-y-1/2"
-        style={{ filter: `drop-shadow(0 1px 6px ${shadow})` }}
-      />
     </div>
   );
 }

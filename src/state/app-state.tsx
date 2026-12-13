@@ -68,7 +68,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(() => setToastItem(null), 1800);
   }, []);
 
-  // The touch wall: a status that only changes on real answers (header indicator), and a notice
+  // The touch wall: a status that only changes on real answers (WallInfo), and a notice
   // after each pick that stays while it is sending and a moment after the answer.
   const [wallStatus, setWallStatus] = useState<WallStatus | null>(wallConnected ? { phase: 'ready' } : null);
   const [notice, setNotice] = useState<{ id: number; status: WallStatus } | null>(null);
@@ -92,15 +92,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       noticeTimer.current = setTimeout(() => setNotice(null), status.phase === 'sending' ? 10_000 : 2600);
     }, []),
   );
-  const openInfo = useCallback(() => {
-    tap();
-    setInfoOpen(true);
-  }, []);
   const closeInfo = useCallback(() => setInfoOpen(false), []);
 
   return (
     <Ctx.Provider value={{ lang, results, setResults, toast, wall }}>
-      <WallCtx.Provider value={{ status: wallStatus, lang, openInfo }}>
+      <WallCtx.Provider value={{ status: wallStatus, lang }}>
         {children}
         <WallInfo open={infoOpen} onClose={closeInfo} />
       </WallCtx.Provider>

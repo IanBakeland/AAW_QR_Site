@@ -11,8 +11,8 @@ const COPY = UI_COPY.en; // Home is English only, like the Figma frame
  * When the welcome shows: once per tab (sessionStorage, like the wall link's ids), and again after
  * WELCOME_AGAIN_MS without it. A scan from the camera opens a new tab, so every new visitor sees it;
  * a returning visitor in the same tab is not interrupted; a phone handed on later explains itself
- * again. The header's wall indicator opens the same explanation any time (WallInfo), and it opens
- * by itself on the visitor's first material (firstPick): the moment the link means something.
+ * again. The explanation (WallInfo) opens by itself on the visitor's first material (firstPick): the
+ * moment the link means something.
  */
 const WELCOME_KEY = 'aw_welcomed';
 const FIRST_PICK_KEY = 'aw_first_pick';

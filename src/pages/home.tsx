@@ -6,7 +6,6 @@ import { HomeField, type HomeIntro, type HomePulse } from '@/components/home-fie
 import { HomeWelcome, shouldWelcome, type WelcomeStep } from '@/components/home-welcome';
 import { askTiltPermission, holdTilt, startTilt, tilt, updateTilt } from '@/components/tilt';
 import { countBy, innovations, UI_COPY } from '@/data';
-import { WallIndicator } from '@/components/wall-status';
 import { tap } from '@/state/app-state';
 import { wallConnected } from '@/state/wall-link';
 import { colors, type } from '@/theme';
@@ -239,9 +238,6 @@ export function HomePage() {
           >
             A@W
           </h1>
-          <div className={`absolute ${reveal}`} inert={welcome} style={{ right: 76, top: 52 * sy + (46 * k - 44) / 2, translate: '50% 0', color: colors.text }}>
-            <WallIndicator />
-          </div>
           <p
             className={`absolute left-1/2 m-0 -translate-x-1/2 text-center ${reveal}`}
             style={{ ...type.homeIntro, color: colors.text, top: 115 * sy, width: 283 * k, fontSize: fs(16), lineHeight: fs(18) }}
