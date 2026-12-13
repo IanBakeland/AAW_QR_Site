@@ -88,8 +88,8 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     │   ├── qr-link.ts            # What the scanned QR code says: room, at the wall or the portal (no imports)
     │   └── wall-link.ts          # Touch wall link: room + session id, product / ping / clear on leaving, queue retry
     ├── components/
-    │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
-    │   │                         #   ExampleBadge, Placeholder, Chevrons
+    │   ├── ui.tsx                # AppText, Icon, Chip, Tag, Button,
+    │   │                         #   ExampleBadge, Placeholder, chevrons, BrandHeader
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
     │   ├── home-welcome.tsx      # Welcome on Home (wall QR, once per tab / 20 min): cloud → product → text → button; a tap skips; the button unlocks tilt on iOS
     │   ├── wall-status.tsx       # Touch wall link UI: glyph + the notice after a pick (DESIGN §7.1)

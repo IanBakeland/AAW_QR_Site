@@ -29,7 +29,6 @@ export type Innovation = {
 };
 
 export const innovations = raw as Innovation[];
-export const allInnovationIds = innovations.map((i) => i.id);
 
 /**
  * Product groups (CategorieEN). Short labels follow the Figma wireframe chips; colours follow the
@@ -90,8 +89,6 @@ const subcategoriesByCategory = new Map<string, SubcategoryCount[]>(
     return [c.key, sorted];
   }),
 );
-
-export const categoryOf = (item: Innovation): Category => categoryByKey.get(item.category.en) ?? categories[0];
 
 export const categoryOfSub = (sub: string): Category | undefined => categoryBySub.get(sub);
 

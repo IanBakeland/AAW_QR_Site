@@ -132,8 +132,8 @@ flowchart LR
     │   ├── qr-link.ts            # What the scanned QR code says: room, and at the wall or the portal
     │   └── wall-link.ts          # Touch wall link: room, session id, product / ping, clear on leaving
     ├── components/
-    │   ├── ui.tsx                # AppText, Icon, Logo, IconButton, Chip, Tag, Button,
-    │   │                         #   ExampleBadge, Placeholder, Chevrons
+    │   ├── ui.tsx                # AppText, Icon, Chip, Tag, Button,
+    │   │                         #   ExampleBadge, Placeholder, chevrons, BrandHeader
     │   ├── material-card.tsx     # Memoized list card with stretched Link & deferred rendering
     │   ├── wall-particles.ts     # Shared phone port of the wall particle system
     │   ├── home-field.tsx        # Home cloud (wall port) behind the subcategory tags

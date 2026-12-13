@@ -3,7 +3,6 @@
 @theme {
   /* Base palette (A@W Brand Identity 2024 + Figma "02 · Styleboards") */
   --color-bg: #0A0A0C;
-  --color-surface: #141518;
   --color-raised: #2A2B2F;
   --color-line: rgba(232, 236, 239, 0.14);
   --color-text: #FFFFFF;
@@ -12,8 +11,6 @@
   --color-faint: rgba(232, 236, 239, 0.38);
   --color-paper: #FFFFFF;
   --color-ink: #0A0A0C;
-  --color-ink-muted: rgba(10, 10, 12, 0.5);
-  --color-scrim: rgba(10, 10, 12, 0.55);
   --color-dot-idle: #9A9A9A;
   --color-accent: #0072B6;
 

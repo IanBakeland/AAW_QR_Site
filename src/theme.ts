@@ -8,7 +8,6 @@ import type { CSSProperties } from 'react';
  */
 export const colors = {
   bg: '#0A0A0C', // styleboard "black" – the dark A@W hall
-  surface: '#141518',
   raised: '#2A2B2F', // styleboard "dark"
   line: 'rgba(232,236,239,0.14)',
   text: '#FFFFFF',
@@ -17,8 +16,6 @@ export const colors = {
   faint: 'rgba(232,236,239,0.38)',
   paper: '#FFFFFF',
   ink: '#0A0A0C',
-  inkMuted: 'rgba(10,10,12,0.5)', // secondary text on paper (selected chip count)
-  scrim: 'rgba(10,10,12,0.55)',
   dotIdle: '#9A9A9A', // inactive carousel diamond over photography (Figma final design)
   /** Edition accent: Belgium (#0072B6, Pantone 300). */
   accent: '#0072B6',
@@ -69,7 +66,6 @@ const t = (
 });
 
 export const type = {
-  logo: t(19, 18, 700, { letterSpacing: '-0.2px' }),
   display: t(30, 33, 700, { letterSpacing: '-0.4px' }),
   title: t(24, 28, 700, { textTransform: 'uppercase' }),
   heading: t(19, 23, 700),
@@ -92,8 +88,6 @@ export const type = {
 
 export type TypeVariant = keyof typeof type;
 
-/** Hit target minimum (Apple HIG / mobile touch guidelines). */
-export const touch = 44;
 
 /**
  * Motion: one set of timings for the whole site (DESIGN.md, Motion). Seconds, for motion/react; the CSS side

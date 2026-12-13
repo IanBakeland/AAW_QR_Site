@@ -19,7 +19,7 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 
 1. **The screen continues the exhibition hall.** Architect@Work venues use black drapery and focused spotlights on physical material samples. The interface acts as that dark room (`#0A0A0C`), letting product photography and crisp white cards stand in the light.
 2. **Monochrome first, colour only as information.** Chrome is strictly black, dark grey, and white. Colour appears only when it carries meaning: the **edition accent** (Belgium blue `#0072B6`) or a **product-group marker** (Le Corbusier tones).
-3. **Sharp, architectural geometry.** Zero rounded cards, zero drop shadows, zero decorative gradients. Depth is communicated through flat tonal steps (`bg → surface → raised → paper`).
+3. **Sharp, architectural geometry.** Zero rounded cards, zero drop shadows, zero decorative gradients. Depth is communicated through flat tonal steps (`bg → raised → paper`).
 4. **Honest data presentation.** Real exhibitor content is shown verbatim. Any illustrative element is explicitly flagged with dashed borders or blue `[brackets]`.
 5. **Calm, physical motion.** GPU-composited transforms, native scroll-snap momentum, spring map zoom, and slow sine-wave particle drift—never bouncy attention-seeking effects.
 
@@ -32,7 +32,6 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 | Token | Value | Usage |
 |---|---|---|
 | `bg` | `#0A0A0C` | Primary app background (the dark hall); desktop backdrop uses `#050507` |
-| `surface` | `#141518` | Material cards, search bar, Stand Finder bottom sheet, wayfinding box |
 | `raised` | `#2A2B2F` | Unselected filter chips, static tags, image loading placeholders, map controls |
 | `line` | `rgba(232,236,239,0.14)` | 1 px hairline borders and section dividers |
 | `text` | `#FFFFFF` | Primary headings, active labels, icons |
@@ -41,8 +40,6 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 | `faint` | `rgba(232,236,239,0.38)` | Filter counts, input placeholders, disabled controls |
 | `paper` | `#FFFFFF` | White "card" motif: Home tags, selected chips, primary CTA, active step circle, toast |
 | `ink` | `#0A0A0C` | High-contrast text/icons on `paper` |
-| `inkMuted` | `rgba(10,10,12,0.5)` | Count inside a selected white `Chip` |
-| `scrim` | `rgba(10,10,12,0.55)` | Translucent backing for `IconButton`s overlaid on photography |
 | `dotIdle` | `#9A9A9A` | Inactive carousel diamond indicators (Figma final design) |
 | `accent` | `#0072B6` | Belgium edition colour (Pantone 300) |
 
@@ -87,7 +84,6 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 
 | Variant | Size / Line height | Weight | Transform & tracking | Usage |
 |---|---|---|---|---|
-| `logo` | 19 px / 18 px | 700 | `-0.2px` | Two-line `ARCHITECT` / `@WORK` header mark |
 | `display` | 30 px / 33 px | 700 | `-0.4px` | List screen heading (`Innovations`) |
 | `title` | 24 px / 28 px | 700 | `UPPERCASE` | Product title + "More at stand" heading on Material Detail |
 | `heading` | 19 px / 23 px | 700 | — | Section headers, Stand header, empty states |
@@ -114,7 +110,7 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 
 - **Spacing scale (`space`)**: `xs: 4 · sm: 8 · md: 12 · lg: 16 · xl: 20 · xxl: 28 · xxxl: 40` (px).
 - **Horizontal padding**: `20 px` (`px-5`) on Home and Material List; `28 px` (`px-7`) on Material Detail and the Stand Finder route sheet for comfortable reading measure.
-- **Touch targets**: Minimum **44 × 44 px** (`touch = 44`), using CSS `::after` hit-area expansion on compact visual pills (`Chip`, Home tags `34 → 44 px`, photo dots `24 → 44 px`); a chip is at least `44 px` wide (*All*). The sheet grabber is a `44 px` tap area around its `4 px` bar.
+- **Touch targets**: Minimum **44 × 44 px**, using CSS `::after` hit-area expansion on compact visual pills (`Chip`, Home tags `34 → 44 px`, photo dots `24 → 44 px`); a chip is at least `44 px` wide (*All*). The sheet grabber is a `44 px` tap area around its `4 px` bar.
 - **Sharp corners**: `border-radius: 0` everywhere except five OS/wireframe conventions:
   1. Toast notification pill (`rounded-full`)
   2. Route step badges (`26 × 26 px` circles)
@@ -126,7 +122,7 @@ All text renders through `<AppText variant="…" as="…">` to keep semantic HTM
 
 ## 5. Component design principles
 
-- **Primitives (`src/components/ui.tsx`)**: Stateless, token-driven building blocks (`AppText`, `Icon`, `Logo`, `IconButton`, `Chip`, `Tag`, `Button`, `ExampleBadge`, `Placeholder`, `Chevrons`).
+- **Primitives (`src/components/ui.tsx`)**: Stateless, token-driven building blocks (`AppText`, `Icon`, `Chip`, `Tag`, `Button`, `ExampleBadge`, `Placeholder`, the back / forward chevrons, `BrandHeader`).
 - **`MaterialCard` (`src/components/material-card.tsx`)**: Uses a semantic `<article>` with a stretched `<Link>` overlay on the heading, so the full card is clickable without wrapping it in `<a>`. Scan & Pin lives on the detail page only.
 - **`HomeField` / `WallField` (`src/components/home-field.tsx`, `wall-field.tsx`)**: Phone ports of the material wall particle system. Particle colours come from the real product photos (`particle-palettes.json`), never from invented colours. Particles are drawn like the wall: small lit spheres with normal (over) blending, dense and concentrated, not an additive glow. Home: four drifting forms in the lower half, from the photos with real bright colour (`vivid` in `wall-particles.ts`: at least 5 % bright, saturated, non-brown cells; 23 of the 214 photos now, the more colourful half as fallback), their colours lifted `1.45×` away from grey and their white / grey / dark-brown particles faded to `30 %`, so the coloured ones carry the cloud and the site feels colourful (the wall itself keeps the plain grade), layered over the tags with `mix-blend-mode: lighten` so the white tags stay white and their labels take the particle colours; a tag opens the overview at once (no wait for an animation); with a mouse, hovering a tag gathers that subcategory's photos into a formation at it; the forms lean with the phone's tilt (up to 10 % of the screen width), always still rising. Overview header: occasional single fragments drifting corner to corner; a filter pick sends one at once.
 - **Search (`SearchField`, `StandRow` in `src/pages/material-list.tsx`)**: No new screen and no extra height: a `42 px` square magnifier opens the field in the place of the filter line, and *Cancel* brings the line, the heading and the filters back. While searching the heading band leaves, so the field sits right under the bar and the results get the screen above the keyboard. Results reuse `MaterialCard` (`sm`) and the existing count label; dragging the results closes the keyboard, Enter closes it too, Escape cancels. The input is `16 px` (iOS does not zoom), `type="search"` with the search key, no autocorrect. `search()` in `src/data/index.ts` returns only items and stands from the data, never suggestions.

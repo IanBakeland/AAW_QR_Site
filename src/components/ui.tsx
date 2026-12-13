@@ -1,7 +1,7 @@
-import { type ButtonHTMLAttributes, type ElementType, type HTMLAttributes, type ReactNode } from 'react';
+import { type ElementType, type HTMLAttributes } from 'react';
 import { Link } from 'react-router';
 
-import { colors, touch, type, type TypeVariant } from '@/theme';
+import { colors, type, type TypeVariant } from '@/theme';
 
 type AppTextProps = HTMLAttributes<HTMLElement> & {
   as?: ElementType;
@@ -39,97 +39,17 @@ export function AppText({
   );
 }
 
-/** Stroke icons copied from the Figma wireframe icon set (icon/back, icon/arrow, icon/pin, …). */
+/** Stroke icons copied from the Figma wireframe icon set (24 × 24). */
 const icons = {
-  back: { d: 'M19 12H5M11 18L5 12L11 6', box: '0 0 24 24' },
-  forward: { d: 'M5 12H19M13 18L19 12L13 6', box: '0 0 24 24' },
-  pin: { d: 'M6 3H18V21L12 17L6 21V3Z', box: '0 0 24 24' },
-  search: { d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4', box: '0 0 24 24' },
-  close: { d: 'M6 6l12 12M18 6L6 18', box: '0 0 24 24' },
-  check: { d: 'M5 12.5l4.5 4.5L19 7.5', box: '0 0 24 24' },
-  // Figma "Vector 12": the long home / list arrow
-  down: { d: 'M11.05 1.5V30.5M2 21L11.05 30.05L20.1 21', box: '0 0 22.1 32' },
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4',
+  close: 'M6 6l12 12M18 6L6 18',
 } as const;
 
-export type IconName = keyof typeof icons;
-
-export function Icon({
-  name,
-  size = 24,
-  color = colors.text,
-  filled,
-  strokeWidth = 2,
-  rotate,
-}: {
-  name: IconName;
-  size?: number;
-  color?: string;
-  filled?: boolean;
-  strokeWidth?: number;
-  rotate?: number;
-}) {
-  const { d, box } = icons[name];
+export function Icon({ name, size = 24, color = colors.text }: { name: keyof typeof icons; size?: number; color?: string }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={box}
-      aria-hidden="true"
-      className="shrink-0"
-      style={rotate ? { transform: `rotate(${rotate}deg)` } : undefined}
-    >
-      <path
-        d={d}
-        stroke={color}
-        strokeWidth={name === 'down' ? 3 : strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill={filled ? color : 'none'}
-      />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d={icons[name]} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
-  );
-}
-
-/** Two-line typographic main logo (brandbook 04.1): Helvetica Bold, always left-aligned. */
-export function Logo({ color = colors.text }: { color?: string }) {
-  return (
-    <h1 aria-label="Architect at Work" className="m-0 flex flex-col select-none">
-      <AppText variant="logo" color={color}>
-        ARCHITECT
-      </AppText>
-      <AppText variant="logo" color={color}>
-        @WORK
-      </AppText>
-    </h1>
-  );
-}
-
-/** Square icon button with a 44pt hit area. `onDark` adds a scrim for use over photography. */
-export function IconButton({
-  onDark,
-  children,
-  className = '',
-  style,
-  ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  onDark?: boolean;
-  children: ReactNode;
-   'aria-label': string;
-}) {
-  return (
-    <button
-      type="button"
-      {...rest}
-      className={`inline-flex shrink-0 items-center justify-center border-0 p-0 transition-opacity duration-100 hover:opacity-85 active:opacity-60 ${className}`.trim()}
-      style={{
-        width: touch,
-        height: touch,
-        backgroundColor: onDark ? colors.scrim : 'transparent',
-        ...style,
-      }}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -183,30 +103,15 @@ export function Tag({ label, size = 'sm', maxWidth }: { label: string; size?: 's
   );
 }
 
-export function Button({
-  label,
-  icon,
-  onClick,
-  variant = 'primary',
-  iconFilled,
-}: {
-  label: string;
-  icon?: IconName;
-  onClick: () => void;
-  variant?: 'primary' | 'accent';
-  iconFilled?: boolean;
-}) {
-  const bg = variant === 'accent' ? colors.accent : colors.paper;
-  const fg = variant === 'accent' ? colors.text : colors.ink;
+export function Button({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="flex h-[52px] w-full items-center justify-center gap-2.5 border-0 px-5 transition-opacity duration-100 hover:opacity-92 active:opacity-65 select-none"
-      style={{ backgroundColor: bg }}
+      style={{ backgroundColor: colors.paper }}
     >
-      {icon ? <Icon name={icon} size={18} color={fg} filled={iconFilled} /> : null}
-      <AppText variant="bodyStrong" color={fg}>
+      <AppText variant="bodyStrong" color={colors.ink}>
         {label}
       </AppText>
     </button>
@@ -230,15 +135,6 @@ export function Placeholder({ children }: { children: string }) {
     <AppText as="span" color={colors.text} style={{ fontSize: 'inherit', lineHeight: 'inherit', fontWeight: 700 }}>
       {children}
     </AppText>
-  );
-}
-
-/** The brand's three-chevron arrow (brandbook 10 · Code), drawn in the edition colour. */
-export function Chevrons({ color = colors.accent }: { color?: string }) {
-  return (
-    <svg width={30} height={14} viewBox="0 0 30 14" aria-hidden="true" className="shrink-0">
-      <path d="M2 1l6 6-6 6M12 1l6 6-6 6M22 1l6 6-6 6" stroke={color} strokeWidth={2.4} fill="none" />
-    </svg>
   );
 }
 
