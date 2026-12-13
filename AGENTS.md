@@ -102,7 +102,7 @@ npm run import-wall-ids  # Regenerate src/data/wall-ids.json from ../TouchWall/p
     └── pages/
         ├── home.tsx              # / — Figma home frame: wordmark, tag network, wall cloud (English only)
         ├── material-list.tsx     # /materials — Search, group/subcategory filters, card list
-        ├── material-detail.tsx   # /materials/:id — Carousel, EN/NL/FR, pin, stand link, pager
+        ├── material-detail.tsx   # /materials/:id — Carousel, pin, stand link, pager (language follows the phone)
         └── stand-finder.tsx      # /stand/:stand — Pinch-zoom map + Vaul route sheet
 ```
 

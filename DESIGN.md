@@ -91,7 +91,7 @@ Three weights only: **Light 300** (reading), **Medium 500** (interactive control
 | `body` | 15 px / 22 px | 300 | — | Product descriptions, search input, route steps |
 | `bodyStrong` | 15 px / 20 px | 500 | — | Full-width button labels, wayfinding CTA, pager |
 | `small` | 13 px / 18 px | 300 | — | Card excerpts, subtitles, metadata |
-| `label` | 11 px / 14 px | 700 | `UPPERCASE`, `+0.7px` | Exhibitor name, edition, EN/NL/FR switch, step numbers |
+| `label` | 11 px / 14 px | 700 | `UPPERCASE`, `+0.7px` | Exhibitor name, edition, step numbers |
 | `chip` | 12 px / 15 px | 500 | — | Filter chips, static tags, Home tags |
 | `wordmark` | 40 px / 46 px | 700 | — | Centred `A@W` header mark (home, overview + detail) |
 | `homeIntro` | 16 px / 18 px | 700 | — | Centred intro under the home wordmark |
