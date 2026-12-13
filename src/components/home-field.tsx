@@ -91,9 +91,9 @@ const SHAPE_GATHER = 1.8; // s for the whole product to gather (each particle ta
 const SHAPE_POINT = 1.15; // sprite size inside the product: denser, so the photo reads
 const SHAPE_LIFT = 1.2; // the sprite's shading darkens a little: lift the photo back to its own brightness
 const SHAPE_SPRING = 7; // rad/s: product particles follow their path closely (the cloud's springs take seconds)
-const FLOW_ACC = 0.5; // intro 'top': the product streams up and out, screen heights per s²
-const FLOW_STAGGER = 1; // s between the product's top row leaving and its bottom row
-const FLOW_END = 4.5; // s: whatever has not left the screen by then goes unseen
+const FLOW_ACC = 0.3; // intro 'top': the product streams up and out, screen heights per s²
+const FLOW_STAGGER = 1.4; // s between the product's top row leaving and its bottom row
+const FLOW_END = 6; // s: whatever has not left the screen by then goes unseen
 const TOP_BAND = 0.28; // intro 'top': the forms' centres squeezed into this share of the screen height
 
 type Form = {
