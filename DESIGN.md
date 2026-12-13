@@ -43,6 +43,10 @@ Visual language, design tokens, interaction patterns, and web implementation gui
 | `dotIdle` | `#9A9A9A` | Inactive carousel diamond indicators (Figma final design) |
 | `accent` | `#0072B6` | Belgium edition colour (Pantone 300) |
 
+### Flag colours (`flagColors`, flag imagery only, not UI colour)
+
+The exhibitor's country of origin on the detail page, right of the exhibitor name: a `36 × 24` (3:2) three-stripe flag with a `line` hairline so dark stripes read on black. Belgium `#000000 / #FDDA24 / #EF3340` and France `#0055A4 / #FFFFFF / #EF4135` vertical, the Netherlands `#AE1C28 / #FFFFFF / #21468B` and Luxembourg `#ED2939 / #FFFFFF / #00A1DE` horizontal. Not a control: no tap, its label reads *Country of origin: Belgium*. **The country is a stand-in** until the export has one (AGENTS.md rule 2, exception).
+
 ### Strict rules for `accent` (`#0072B6`)
 
 Use `accent` **exclusively** for:

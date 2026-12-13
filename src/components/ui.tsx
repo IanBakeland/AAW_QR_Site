@@ -1,7 +1,8 @@
 import { type ElementType, type HTMLAttributes } from 'react';
 import { Link } from 'react-router';
 
-import { colors, type, type TypeVariant } from '@/theme';
+import type { Country } from '@/data';
+import { colors, flagColors, type, type TypeVariant } from '@/theme';
 
 type AppTextProps = HTMLAttributes<HTMLElement> & {
   as?: ElementType;
@@ -126,6 +127,26 @@ export function ExampleBadge({ label = 'Example layout' }: { label?: string }) {
         {label}
       </AppText>
     </div>
+  );
+}
+
+/** 3:2 national flag, three stripes (BE / FR vertical, NL / LU horizontal), with a hairline so dark stripes read on black. */
+const FLAGS: Record<Country, { vertical: boolean; stripes: [string, string, string] }> = {
+  be: { vertical: true, stripes: [flagColors.beBlack, flagColors.beYellow, flagColors.beRed] },
+  nl: { vertical: false, stripes: [flagColors.nlRed, flagColors.white, flagColors.nlBlue] },
+  lu: { vertical: false, stripes: [flagColors.luRed, flagColors.white, flagColors.luBlue] },
+  fr: { vertical: true, stripes: [flagColors.frBlue, flagColors.white, flagColors.frRed] },
+};
+
+export function Flag({ country, label, width = 36 }: { country: Country; label: string; width?: number }) {
+  const { vertical, stripes } = FLAGS[country];
+  return (
+    <svg role="img" aria-label={label} width={width} height={(width / 3) * 2} viewBox="0 0 3 2" preserveAspectRatio="none" className="block shrink-0">
+      {stripes.map((fill, i) => (
+        <rect key={i} x={vertical ? i : 0} y={vertical ? 0 : (i * 2) / 3} width={vertical ? 1 : 3} height={vertical ? 2 : 2 / 3} fill={fill} />
+      ))}
+      <rect x={0} y={0} width={3} height={2} fill="none" stroke={colors.line} strokeWidth={0.04} />
+    </svg>
   );
 }
 

@@ -21,6 +21,20 @@ export const colors = {
   accent: '#0072B6',
 } as const;
 
+/** National flag colours for the country of origin on the detail page (flag imagery, not UI colour). */
+export const flagColors = {
+  white: '#FFFFFF',
+  beBlack: '#000000',
+  beYellow: '#FDDA24',
+  beRed: '#EF3340',
+  nlRed: '#AE1C28',
+  nlBlue: '#21468B',
+  luRed: '#ED2939',
+  luBlue: '#00A1DE',
+  frBlue: '#0055A4',
+  frRed: '#EF4135',
+} as const;
+
 /** Product-group colours (styleboard, Le Corbusier mapping). Only for small markers: dots, bars, particles. */
 export const materialColors = {
   sand: '#CBB89D', // interior finishing (surfaces)

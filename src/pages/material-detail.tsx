@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { ImageCarousel } from '@/components/image-carousel';
 import { MaterialCard } from '@/components/material-card';
-import { AppText, BrandHeader, Button, GoArrow, MapPinGlyph, PinGlyph, Tag } from '@/components/ui';
-import { atStand, byId, type Innovation, type Lang, localizedCategory, UI_COPY } from '@/data';
+import { AppText, BrandHeader, Button, Flag, GoArrow, MapPinGlyph, PinGlyph, Tag } from '@/components/ui';
+import { atStand, byId, exampleCountry, type Innovation, type Lang, localizedCategory, UI_COPY } from '@/data';
 import { navigateBack, tap, useAppState } from '@/state/app-state';
 import { colors } from '@/theme';
 
@@ -170,6 +170,7 @@ function MaterialDetailView({ item }: { item: Innovation }) {
   const navigate = useNavigate();
   const { lang, wall } = useAppState();
   const t = UI_COPY[lang];
+  const country = exampleCountry(item.exhibitor);
   const more = atStand(item.stand).filter((i) => i.id !== item.id);
 
   // Opening an innovation forms it in the visitor's zone on the touch wall; it stays while this
@@ -246,9 +247,16 @@ function MaterialDetailView({ item }: { item: Innovation }) {
         }}
       >
         <div className="flex flex-col pt-[17px] pr-[22px] pb-6 pl-[13px]">
-          <AppText variant="exhibitor" lines={1} className="mt-3">
-            {item.exhibitor}
-          </AppText>
+          <div className="flex items-start justify-between gap-3">
+            <AppText variant="exhibitor" lines={1} className="mt-3 min-w-0 flex-1">
+              {item.exhibitor}
+            </AppText>
+            {/* the exhibitor's country of origin: NOT in the export yet, a stand-in (exampleCountry), shown without
+                a marker at the client's request; replace with a real Country column */}
+            <div className="mt-2 shrink-0">
+              <Flag country={country} label={`${t.countryOfOrigin}: ${t.countries[country]}`} />
+            </div>
+          </div>
 
           <AppText as="h1" variant="title" className="mt-[13px]">
             {item.title[lang]}

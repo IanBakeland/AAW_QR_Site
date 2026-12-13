@@ -96,6 +96,21 @@ export const byId = (id: string) => innovationById.get(id);
 
 export const atStand = (stand: number) => innovationsByStand.get(stand) ?? EMPTY_INNOVATIONS;
 
+export type Country = 'be' | 'nl' | 'lu' | 'fr';
+const EXAMPLE_COUNTRIES: Country[] = ['be', 'nl', 'lu', 'fr'];
+
+/**
+ * STAND-IN, not in the Excel export: a country of origin per exhibitor (Benelux or France), picked from a
+ * hash of the exhibitor's name, so every product of one exhibitor shows the same flag. Shown
+ * without a marker at the client's request (an exception to AGENTS.md rule 2). Replace with a real `Country`
+ * column in data/source/innovations.xlsx.
+ */
+export function exampleCountry(exhibitor: string): Country {
+  let h = 0x811c9dc5; // FNV-1a
+  for (let i = 0; i < exhibitor.length; i++) h = Math.imul(h ^ exhibitor.charCodeAt(i), 0x01000193);
+  return EXAMPLE_COUNTRIES[(h >>> 0) % EXAMPLE_COUNTRIES.length];
+}
+
 /** Subcategories of a group, most products first. */
 export const subcategoriesOf = (categoryKey: string) => subcategoriesByCategory.get(categoryKey) ?? EMPTY_SUBCATEGORIES;
 

@@ -12,6 +12,7 @@ Central instruction guide for AI coding agents and human contributors working on
 
 1. **Zero invented product facts.** Every exhibitor, title, description, category, subcategory, stand number, image, and Scan & Pin URL comes strictly from `data/source/innovations.xlsx` via `src/data/innovations.json`.
 2. **Honest markers on illustrative content.** Anything not in the Excel export must be visibly marked with `<ExampleBadge />` (whole areas) or `<Placeholder>` (bold white for inline values).
+   **One known exception, at the client's request:** the country flag on the detail page is a stand-in (`exampleCountry()` in `src/data/index.ts`: Benelux or France from a hash of the exhibitor's name) and shows without a marker. Replace it with a real `Country` column in the export as soon as there is one; do not add more unmarked stand-ins.
 3. **App-grade mobile web feel.** Keep `100dvh` viewport locking, safe-area insets, 60–120 fps GPU/Canvas animations, and zero dead buttons.
 4. **Strict A@W visual identity.** Follow the monochrome + Belgium-blue `#0072B6` brand system in [`DESIGN.md`](DESIGN.md).
 
