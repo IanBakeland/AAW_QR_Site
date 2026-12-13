@@ -1,9 +1,12 @@
 import { memo, useEffect, useRef } from 'react';
 
+import vertikoUrl from '@/assets/vertiko-livingwall-plus.webp';
+
 import {
   buildFormation,
   clearFrame,
   dot,
+  gradeInto,
   type Library,
   loadLibrary,
   mirror,
@@ -34,10 +37,17 @@ import { tilt } from './tilt';
  * - glsl_sim spring per particle, glsl_grade colours, the wall's lit-sphere sprite with normal
  *   blending (wall-particles.ts); noise is baked into coarse grids per frame like glsl_folds
  *
+ * - welcome (`intro`, home-welcome.tsx): 'form' gathers most particles into a real product, the wall's
+ *   cut-out of VERTIKO LIVINGWALL PLUS (TouchWall photos/cutout/047, 192 px), spiralling in from the bottom
+ *   up like a Material Reveal; 'top' lets it go and squeezes the whole cloud into the top band behind the
+ *   wordmark, so the welcome text has the middle; null lets the cloud fill the screen again
+ *
  * Pauses on hidden tabs; one still frame with prefers-reduced-motion.
  */
 
 export type HomePulse = { key: number; x: number; y: number; ids: string[] } | null;
+/** Welcome sequence: 'cloud' (and preload the product), 'form' (the product), 'top' (cloud at the top). */
+export type HomeIntro = 'cloud' | 'form' | 'top' | null;
 
 const DESIGN_W = 440;
 
@@ -73,10 +83,29 @@ const GRID_STEP = 0.12; // noise-space units per grid cell
 // layer; small next to the rise, so the cloud still always travels up and out of the top.
 const LEAN_X = 0.1; // of the screen width at full tilt
 const LEAN_Y = 0.045; // of the screen height
+// Welcome product (intro 'form')
+const SHAPE_RES = 128; // cut-out samples per side (one per ~2.5 CSS px on a phone)
+const SHAPE_SHARE = 0.9; // particles that join the product; the rest keep drifting around it
+const SHAPE_GATHER = 1.8; // s for the whole product to gather (each particle takes 0.5 of it, staggered)
+const SHAPE_POINT = 1.35; // sprite size inside the product: denser, so the photo reads
+const TOP_BAND = 0.34; // intro 'top': the cloud squeezed into this share of the screen height
 
-type Form = { cx: number; cy: number; r: number; cos: number; sin: number; sx: number; sy: number; pid: number; pidB: number; blendB: number };
+type Form = {
+  cx: number;
+  cy: number;
+  r: number;
+  cos: number;
+  sin: number;
+  sx: number;
+  sy: number;
+  pid: number;
+  pidB: number;
+  blendB: number;
+  step: number;
+  wrapped: boolean; // left through the top and came back in below this frame
+};
 
-const newForm = (): Form => ({ cx: 0, cy: 0, r: 1, cos: 1, sin: 0, sx: 1, sy: 1, pid: 0, pidB: 0, blendB: 0 });
+const newForm = (): Form => ({ cx: 0, cy: 0, r: 1, cos: 1, sin: 0, sx: 1, sy: 1, pid: 0, pidB: 0, blendB: 0, step: -1, wrapped: false });
 
 /**
  * makeForm() for the home frame, rising: every form enters below the bottom edge, drifts up and
@@ -113,6 +142,8 @@ function makeForms(t: number, W: number, H: number, photos: number[], out: Form[
     f.pid = n ? photos[(base + step * 3) % n] : 0;
     f.pidB = n ? photos[(base + (step + 1) * 3) % n] : 0;
     f.blendB = smoothstep(0.45, 0.8, p);
+    f.wrapped = f.step !== -1 && f.step !== step;
+    f.step = step;
   }
 }
 
@@ -152,6 +183,15 @@ type State = {
   t: number;
   zone: Zone;
   grids: Grids | null;
+  // welcome: the product's spot (units of its size, centred) and colour per particle, and the weights
+  intro: HomeIntro;
+  shapeReady: boolean;
+  shx: Float32Array;
+  shy: Float32Array;
+  shc: Float32Array; // rgb
+  se: Float32Array; // how far each particle is in the product (sprite size)
+  formW: number;
+  topW: number;
 };
 
 function createState(): State {
@@ -175,6 +215,14 @@ function createState(): State {
     t: Math.random() * 500,
     zone: { photos: [], s: 0, start: -999, x: 0, y: 0, r: 1, seed: 0, fx: new Float32Array(n), fy: new Float32Array(n), fpid: new Int32Array(n) },
     grids: null,
+    intro: null,
+    shapeReady: false,
+    shx: new Float32Array(n),
+    shy: new Float32Array(n),
+    shc: new Float32Array(n * 3),
+    se: new Float32Array(n),
+    formW: 0,
+    topW: 0,
   };
   for (let i = 0; i < n; i++) {
     // form by share, then a Box–Muller gaussian point (makeForm particles)
@@ -214,6 +262,34 @@ function createGrids(W: number, H: number): Grids {
   return g;
 }
 
+/** The cut-out at SHAPE_RES², straight alpha (getImageData un-premultiplies). Loaded once, on the welcome only. */
+let shapePromise: Promise<ImageData> | null = null;
+const loadShape = () =>
+  (shapePromise ??= (async () => {
+    const img = new Image();
+    img.src = vertikoUrl;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = c.height = SHAPE_RES;
+    const cx = c.getContext('2d', { willReadFrequently: true })!;
+    cx.drawImage(img, 0, 0, SHAPE_RES, SHAPE_RES);
+    return cx.getImageData(0, 0, SHAPE_RES, SHAPE_RES);
+  })());
+
+/** Every particle a random pixel inside the silhouette (like reveal.wgsl), graded like the wall's photos. */
+function fillShape(st: State, data: Uint8ClampedArray) {
+  const inside: number[] = [];
+  for (let p = 0; p < SHAPE_RES * SHAPE_RES; p++) if (data[p * 4 + 3] >= 160) inside.push(p);
+  if (!inside.length) return;
+  for (let i = 0; i < PARTICLES; i++) {
+    const p = inside[Math.floor(rnd(i, 400) * inside.length)];
+    st.shx[i] = ((p % SHAPE_RES) + rnd(i, 401)) / SHAPE_RES - 0.5;
+    st.shy[i] = (Math.floor(p / SHAPE_RES) + rnd(i, 402)) / SHAPE_RES - 0.5;
+    gradeInto(st.shc, i * 3, data[p * 4] / 255, data[p * 4 + 1] / 255, data[p * 4 + 2] / 255);
+  }
+  st.shapeReady = true;
+}
+
 const forms = Array.from({ length: FORMS }, newForm);
 const formsZone = Array.from({ length: FORMS }, newForm);
 const tmp = new Float32Array(3);
@@ -249,6 +325,16 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
   const zeta = 1 - 0.45 * energy;
   const kc0 = dt / COLOR_TIME;
 
+  // welcome weights: the product gathers / lets go at an even pace, the top band eases (a still frame jumps)
+  const formT = st.intro === 'form' ? 1 : 0;
+  const topT = st.intro === 'top' ? 1 : 0;
+  st.formW = dt ? Math.min(1, Math.max(0, st.formW + (Math.sign(formT - st.formW) * dt) / SHAPE_GATHER)) : formT;
+  st.topW = dt ? st.topW + (topT - st.topW) * (1 - Math.exp(-dt / 0.6)) : topT;
+  if (st.topW < 1e-3 && !topT) st.topW = 0;
+  const shapeOn = st.shapeReady && st.formW > 0;
+  const shapeSize = Math.min(W * 0.82, H * 0.5);
+  const shapeY = H * 0.47;
+
   for (let i = 0; i < st.n; i++) {
     const own = st.own[i];
     const f = forms[own];
@@ -265,6 +351,8 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
     const ey = gy * f.sy * f.r;
     let x = f.cx + f.cos * ex - f.sin * ey;
     let y = f.cy - (f.sin * ex + f.cos * ey);
+    const bx = x;
+    const by = y;
     let alpha = mix(0.4, 1, 1 - smoothstep(0.7, 2.3, rg));
     const edge = Math.max(rg - 1.2, 0) * EDGE_DUST;
     if (edge > 0) {
@@ -315,6 +403,34 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
     x += Math.sin(t * 0.18 + tp) * ti * 0.04 * S;
     y += Math.sin(t * 0.15 + tp * 1.7) * ti * 0.04 * S;
 
+    // --- welcome: the cloud squeezed into the top band, fading out before its lower edge ---
+    if (st.topW > 0) {
+      alpha *= 1 - st.topW * smoothstep(0.5 * H, 0.95 * H, y);
+      y = mix(y, y * TOP_BAND - H * 0.03, st.topW);
+    }
+
+    // --- welcome: the product, spiralling in from the bottom up; a little of the warp keeps it alive ---
+    let e = 0;
+    if (shapeOn && rnd(i, 403) < SHAPE_SHARE) {
+      const d = 0.5 * mix(rnd(i, 404), 0.5 - st.shy[i], 0.4);
+      e = smoothstep(d, d + 0.5, st.formW);
+      if (e > 0) {
+        const sw = (1 - e) * 1.6;
+        const spread = (1 + 0.6 * (1 - e)) * shapeSize;
+        const ox = st.shx[i] * spread;
+        const oy = st.shy[i] * spread;
+        const tx = W / 2 + Math.cos(sw) * ox - Math.sin(sw) * oy + (x - bx) * 0.12;
+        const ty = shapeY + Math.sin(sw) * ox + Math.cos(sw) * oy + (y - by) * 0.12;
+        x = mix(x, tx, e);
+        y = mix(y, ty, e);
+        r = mix(r, st.shc[i * 3], e);
+        gC = mix(gC, st.shc[i * 3 + 1], e);
+        b = mix(b, st.shc[i * 3 + 2], e);
+        alpha = mix(alpha, 1, e);
+      }
+    }
+    st.se[i] = e;
+
     // --- filter event at a tag: energy ring + recruitment into the formation ---
     if (zoneOn) {
       const dx = x - z.x;
@@ -348,7 +464,7 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
 
     // --- glsl_sim: damped spring toward the target ---
     // a form that left through the top comes back in below the bottom: jump there unseen
-    if (st.init || y - st.py[i] > H * 0.6) {
+    if (st.init || (e === 0 && (f.wrapped || (!st.topW && y - st.py[i] > H * 0.6)))) {
       st.px[i] = x;
       st.py[i] = y;
       st.vx[i] = 0;
@@ -359,7 +475,7 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
       st.ca[i] = alpha;
       continue;
     }
-    const w = mix(0.8, 2, rnd(i, 101)) * RESPONSE * (1 + 1.2 * energy);
+    const w = mix(0.8, 2, rnd(i, 101)) * RESPONSE * (1 + 1.2 * energy + 0.8 * e);
     let ax = (x - st.px[i]) * w * w - st.vx[i] * 2 * zeta * w;
     let ay = (y - st.py[i]) * w * w - st.vy[i] * 2 * zeta * w;
     if (energy > 0) {
@@ -371,7 +487,7 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
     st.px[i] += st.vx[i] * dt;
     st.py[i] += st.vy[i] * dt;
     const diff = Math.abs(r - st.cr[i]) + Math.abs(gC - st.cg[i]) + Math.abs(b - st.cb[i]);
-    const kc = diff < 0.1 ? Math.min(1, dt / 0.06) : Math.min(1, kc0 * mix(0.7, 1.3, rnd(i, 103)) * (zoneOn ? 3 : 1.4));
+    const kc = diff < 0.1 ? Math.min(1, dt / 0.06) : Math.min(1, kc0 * mix(0.7, 1.3, rnd(i, 103)) * (zoneOn || e > 0 ? 3 : 1.4));
     st.cr[i] += (r - st.cr[i]) * kc;
     st.cg[i] += (gC - st.cg[i]) * kc;
     st.cb[i] += (b - st.cb[i]) * kc;
@@ -383,7 +499,8 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
 function draw(st: State, img: ImageData, dpr: number) {
   clearFrame(img);
   for (let i = 0; i < st.n; i++) {
-    dot(img, st.px[i] * dpr, st.py[i] * dpr, st.size[i] * dpr, st.cr[i], st.cg[i], st.cb[i], st.ca[i] * GAIN);
+    const size = st.size[i] * (1 + (SHAPE_POINT - 1) * st.se[i]);
+    dot(img, st.px[i] * dpr, st.py[i] * dpr, size * dpr, st.cr[i], st.cg[i], st.cb[i], st.ca[i] * GAIN);
   }
 }
 
@@ -391,13 +508,20 @@ function draw(st: State, img: ImageData, dpr: number) {
  * Full-screen canvas. Placed over the tags with `mix-blend-mode: lighten` (as the cloud in the
  * Figma frame): white tags stay white, the black label text takes the particle colours.
  */
-export const HomeField = memo(function HomeField({ pulse }: { pulse: HomePulse }) {
+export const HomeField = memo(function HomeField({ pulse, intro = null }: { pulse: HomePulse; intro?: HomeIntro }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onPulseRef = useRef<((p: NonNullable<HomePulse>) => void) | null>(null);
+  const introRef = useRef<HomeIntro>(intro);
+  const onIntroRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (pulse) onPulseRef.current?.(pulse);
   }, [pulse]);
+
+  useEffect(() => {
+    introRef.current = intro;
+    onIntroRef.current?.();
+  }, [intro]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -473,6 +597,22 @@ export const HomeField = memo(function HomeField({ pulse }: { pulse: HomePulse }
       buildFormation(z.seed, [...z.photos].sort(() => Math.random() - 0.5), z.fx, z.fy, z.fpid);
     };
 
+    onIntroRef.current = () => {
+      st.intro = introRef.current;
+      if (st.intro && !st.shapeReady) {
+        loadShape().then(
+          (d) => {
+            if (cancelled) return;
+            fillShape(st, d.data);
+            if (reduced) still();
+          },
+          () => {}, // no product: the welcome still plays, as cloud and text
+        );
+      }
+      if (reduced) still();
+    };
+    onIntroRef.current();
+
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
@@ -493,6 +633,7 @@ export const HomeField = memo(function HomeField({ pulse }: { pulse: HomePulse }
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       onPulseRef.current = null;
+      onIntroRef.current = null;
     };
   }, []);
 

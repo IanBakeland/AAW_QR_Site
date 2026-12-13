@@ -294,6 +294,8 @@ const BASE_COPY = {
     welcomeTitle: 'Your picks shape the wall',
     welcomeBody: 'Choose a material on your phone and watch it take shape on the touch wall in front of you.',
     welcomeStart: 'Start exploring',
+    welcomeJourney: 'A journey towards innovation',
+    welcomeExplore: 'Explore this year’s innovations and see them form on the wall.',
     infoClose: 'Close',
     infoContinue: 'Keep exploring',
   },
@@ -388,6 +390,8 @@ const BASE_COPY = {
     welcomeTitle: 'Jouw keuzes vormen de muur',
     welcomeBody: 'Kies een materiaal op je telefoon en zie het vorm krijgen op de touch wall voor je.',
     welcomeStart: 'Begin te ontdekken',
+    welcomeJourney: 'Een reis naar innovatie',
+    welcomeExplore: 'Ontdek de innovaties van dit jaar en zie ze vorm krijgen op de muur.',
     infoClose: 'Sluiten',
     infoContinue: 'Verder ontdekken',
   },
@@ -484,6 +488,8 @@ const BASE_COPY = {
     welcomeTitle: 'Vos choix façonnent le mur',
     welcomeBody: 'Choisissez un matériau sur votre téléphone et regardez-le prendre forme sur le mur tactile devant vous.',
     welcomeStart: 'Commencer',
+    welcomeJourney: 'Un voyage vers l’innovation',
+    welcomeExplore: 'Découvrez les innovations de cette année et voyez-les prendre forme sur le mur.',
     infoClose: 'Fermer',
     infoContinue: 'Continuer',
   },
@@ -521,6 +527,7 @@ const PORTAL_COPY: { [L in Lang]: Overrides<(typeof BASE_COPY)[L]> } = {
     introSteps: ['Choose', 'Send', 'See it in the portal'],
     welcomeTitle: 'Your picks shape the portal',
     welcomeBody: 'Choose a material on your phone and watch it take shape on the LED walls of the portal in front of you.',
+    welcomeExplore: 'Explore this year’s innovations and see them form in the portal.',
   },
   nl: {
     routeFromInstallation: 'Route vanaf het LED-portaal',
@@ -542,6 +549,7 @@ const PORTAL_COPY: { [L in Lang]: Overrides<(typeof BASE_COPY)[L]> } = {
     introSteps: ['Kies', 'Stuur', 'Zie het in het portaal'],
     welcomeTitle: 'Jouw keuzes vormen het portaal',
     welcomeBody: 'Kies een materiaal op je telefoon en zie het vorm krijgen op de LED-wanden van het portaal voor je.',
+    welcomeExplore: 'Ontdek de innovaties van dit jaar en zie ze vorm krijgen in het portaal.',
   },
   fr: {
     routeFromInstallation: 'Itinéraire depuis le portail LED',
@@ -564,6 +572,7 @@ const PORTAL_COPY: { [L in Lang]: Overrides<(typeof BASE_COPY)[L]> } = {
     welcomeTitle: 'Vos choix façonnent le portail',
     welcomeBody:
       'Choisissez un matériau sur votre téléphone et regardez-le prendre forme sur les parois LED du portail devant vous.',
+    welcomeExplore: 'Découvrez les innovations de cette année et voyez-les prendre forme dans le portail.',
   },
 };
 

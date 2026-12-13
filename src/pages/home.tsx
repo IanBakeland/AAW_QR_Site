@@ -2,8 +2,8 @@ import { AnimatePresence } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { HomeField, type HomePulse } from '@/components/home-field';
-import { HomeWelcome, shouldWelcome } from '@/components/home-welcome';
+import { HomeField, type HomeIntro, type HomePulse } from '@/components/home-field';
+import { HomeWelcome, shouldWelcome, type WelcomeStep } from '@/components/home-welcome';
 import { askTiltPermission, holdTilt, startTilt, tilt, updateTilt } from '@/components/tilt';
 import { countBy, innovations, UI_COPY } from '@/data';
 import { WallIndicator } from '@/components/wall-status';
@@ -87,6 +87,8 @@ export function HomePage() {
   const tagRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [welcome, setWelcome] = useState(() => wallConnected && shouldWelcome());
+  const [welcomeStep, setWelcomeStep] = useState<WelcomeStep>(0);
+  const intro: HomeIntro = !welcome ? null : (['cloud', 'form', 'top', 'top'] as const)[welcomeStep];
 
   // The tap that closes the welcome is also the one Safari needs to ask for the motion sensor.
   const start = () => {
@@ -124,6 +126,7 @@ export function HomePage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'b' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]')) return;
+      setWelcomeStep(0);
       setWelcome(true);
     };
     window.addEventListener('keydown', onKey);
@@ -279,7 +282,7 @@ export function HomePage() {
           </nav>
 
           {/* the wall cloud, over the tags with lighten blending as in the frame */}
-          <HomeField pulse={pulse} />
+          <HomeField pulse={pulse} intro={intro} />
 
           <div className={reveal} inert={welcome}>
             <Link
@@ -297,7 +300,7 @@ export function HomePage() {
             </Link>
           </div>
 
-          <AnimatePresence>{welcome && <HomeWelcome k={k} top={150 * sy} onStart={start} />}</AnimatePresence>
+          <AnimatePresence>{welcome && <HomeWelcome k={k} top={110 * sy} step={welcomeStep} onStep={setWelcomeStep} onStart={start} />}</AnimatePresence>
         </>
       )}
     </main>
