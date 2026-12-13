@@ -6,7 +6,6 @@ import {
   buildFormation,
   clearFrame,
   dot,
-  gradeInto,
   type Library,
   loadLibrary,
   mirror,
@@ -88,6 +87,8 @@ const SHAPE_RES = 128; // cut-out samples per side (one per ~2.5 CSS px on a pho
 const SHAPE_SHARE = 0.9; // particles that join the product; the rest keep drifting around it
 const SHAPE_GATHER = 1.8; // s for the whole product to gather (each particle takes 0.5 of it, staggered)
 const SHAPE_POINT = 1.35; // sprite size inside the product: denser, so the photo reads
+const SHAPE_LIFT = 1.2; // the sprite's shading darkens a little: lift the photo back to its own brightness
+const SHAPE_SPRING = 7; // rad/s: product particles follow their path closely (the cloud's springs take seconds)
 const TOP_BAND = 0.34; // intro 'top': the cloud squeezed into this share of the screen height
 
 type Form = {
@@ -276,7 +277,7 @@ const loadShape = () =>
     return cx.getImageData(0, 0, SHAPE_RES, SHAPE_RES);
   })());
 
-/** Every particle a random pixel inside the silhouette (like reveal.wgsl), graded like the wall's photos. */
+/** Every particle a random pixel inside the silhouette (like reveal.wgsl), in the photo's own colour so it reads. */
 function fillShape(st: State, data: Uint8ClampedArray) {
   const inside: number[] = [];
   for (let p = 0; p < SHAPE_RES * SHAPE_RES; p++) if (data[p * 4 + 3] >= 160) inside.push(p);
@@ -285,7 +286,7 @@ function fillShape(st: State, data: Uint8ClampedArray) {
     const p = inside[Math.floor(rnd(i, 400) * inside.length)];
     st.shx[i] = ((p % SHAPE_RES) + rnd(i, 401)) / SHAPE_RES - 0.5;
     st.shy[i] = (Math.floor(p / SHAPE_RES) + rnd(i, 402)) / SHAPE_RES - 0.5;
-    gradeInto(st.shc, i * 3, data[p * 4] / 255, data[p * 4 + 1] / 255, data[p * 4 + 2] / 255);
+    for (let c = 0; c < 3; c++) st.shc[i * 3 + c] = Math.min(1, (data[p * 4 + c] / 255) * SHAPE_LIFT);
   }
   st.shapeReady = true;
 }
@@ -351,8 +352,6 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
     const ey = gy * f.sy * f.r;
     let x = f.cx + f.cos * ex - f.sin * ey;
     let y = f.cy - (f.sin * ex + f.cos * ey);
-    const bx = x;
-    const by = y;
     let alpha = mix(0.4, 1, 1 - smoothstep(0.7, 2.3, rg));
     const edge = Math.max(rg - 1.2, 0) * EDGE_DUST;
     if (edge > 0) {
@@ -409,18 +408,18 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
       y = mix(y, y * TOP_BAND - H * 0.03, st.topW);
     }
 
-    // --- welcome: the product, spiralling in from the bottom up; a little of the warp keeps it alive ---
+    // --- welcome: the product, spiralling in from the bottom up, breathing a little ---
     let e = 0;
     if (shapeOn && rnd(i, 403) < SHAPE_SHARE) {
       const d = 0.5 * mix(rnd(i, 404), 0.5 - st.shy[i], 0.4);
       e = smoothstep(d, d + 0.5, st.formW);
       if (e > 0) {
         const sw = (1 - e) * 1.6;
-        const spread = (1 + 0.6 * (1 - e)) * shapeSize;
+        const spread = (1 + 0.6 * (1 - e) + 0.012 * Math.sin(t * 0.9)) * shapeSize;
         const ox = st.shx[i] * spread;
         const oy = st.shy[i] * spread;
-        const tx = W / 2 + Math.cos(sw) * ox - Math.sin(sw) * oy + (x - bx) * 0.12;
-        const ty = shapeY + Math.sin(sw) * ox + Math.cos(sw) * oy + (y - by) * 0.12;
+        const tx = W / 2 + Math.cos(sw) * ox - Math.sin(sw) * oy;
+        const ty = shapeY + Math.sin(sw) * ox + Math.cos(sw) * oy;
         x = mix(x, tx, e);
         y = mix(y, ty, e);
         r = mix(r, st.shc[i * 3], e);
@@ -475,7 +474,7 @@ function step(st: State, lib: Library, dtIn: number, W: number, H: number) {
       st.ca[i] = alpha;
       continue;
     }
-    const w = mix(0.8, 2, rnd(i, 101)) * RESPONSE * (1 + 1.2 * energy + 0.8 * e);
+    const w = mix(mix(0.8, 2, rnd(i, 101)) * RESPONSE * (1 + 1.2 * energy + 1.5 * st.topW), SHAPE_SPRING * mix(0.8, 1.2, rnd(i, 101)), e);
     let ax = (x - st.px[i]) * w * w - st.vx[i] * 2 * zeta * w;
     let ay = (y - st.py[i]) * w * w - st.vy[i] * 2 * zeta * w;
     if (energy > 0) {

@@ -48,7 +48,7 @@ export function firstPick() {
 
 /** Welcome steps: 0 the cloud, 1 the product forms, 2 it lets go upwards, 3 the text, then the button. */
 export type WelcomeStep = 0 | 1 | 2 | 3;
-const STEP_AT = [1400, 5600, 6600];
+const STEP_AT = [1200, 6200, 7200];
 const BUTTON_AFTER = 1.2; // s after the text: the button comes last // ms after the welcome opens, for steps 1, 2 and 3
 
 /**
@@ -108,18 +108,17 @@ export function HomeWelcome({
       style={{ top, bottom: `calc(var(--safe-bottom) + ${Math.round(24 * k)}px)` }}
     >
       {/* a soft dark halo instead of a box: the particles stay visible around the text, not through it */}
-      <div
-        className="my-auto flex flex-col items-center"
-        style={{
-          width: 330 * k,
-          paddingBlock: 22 * k,
-          paddingInline: 8 * k,
-          background: 'radial-gradient(closest-side, rgba(10,10,12,0.78), rgba(10,10,12,0.5) 60%, transparent)',
-        }}
-      >
+      <div className="relative my-auto flex flex-col items-center" style={{ width: 330 * k, paddingBlock: 22 * k, paddingInline: 8 * k }}>
+        {/* comes with the text: before that it would be a dark hole in the product */}
+        <motion.div
+          {...appear(step >= 3)}
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{ background: 'radial-gradient(closest-side, rgba(10,10,12,0.78), rgba(10,10,12,0.5) 60%, transparent)' }}
+        />
         <motion.p
           {...appear(step >= 3)}
-          className="m-0"
+          className="relative m-0"
           style={{ ...type.label, color: colors.muted, fontSize: fs(12), lineHeight: fs(15) }}
         >
           {COPY.welcomeTitle}
@@ -127,7 +126,7 @@ export function HomeWelcome({
         <motion.h2
           {...appear(step >= 3, 0.15)}
           id="welcome-title"
-          className="m-0"
+          className="relative m-0"
           style={{ ...type.display, color: colors.text, textShadow: shadow, textWrap: 'balance', marginTop: 14 * k, fontSize: fs(36), lineHeight: fs(38) }}
         >
           {COPY.welcomeJourney}
@@ -135,7 +134,7 @@ export function HomeWelcome({
         <motion.p
           {...appear(step >= 3, 0.3)}
           id="welcome-body"
-          className="m-0"
+          className="relative m-0"
           style={{ ...type.homeIntro, fontWeight: 400, color: colors.textSoft, textShadow: shadow, textWrap: 'balance', marginTop: 14 * k, fontSize: fs(16), lineHeight: fs(23), maxWidth: 260 * k }}
         >
           {COPY.welcomeExplore}
